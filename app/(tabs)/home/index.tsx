@@ -21,6 +21,7 @@ import { useAuth } from "../../../contexts/auth-context";
 import { useNotifications } from "../../../contexts/notification-context";
 
 import {
+  buscarPrestadoresPorTermo,
   buscarPrestadoresProximos,
   type Prestador,
 } from "../../../services/prestadorService";
@@ -47,34 +48,57 @@ export default function HomeScreen() {
   const [loadingProfessionals, setLoadingProfessionals] = useState(true);
   const [refreshingProfessionals, setRefreshingProfessionals] = useState(false);
   const [professionalsError, setProfessionalsError] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const usuarioAtualizadoComLocalizacao = useRef<string | null>(null);
+  const searchQueryRef = useRef("");
+  const professionalsRequestId = useRef(0);
+  const termoBusca = searchQuery.trim();
   const usandoProximidade = professionals.some(
     (professional) => professional.distanciaKm !== null
   );
   const ultimaNotificacao = notificacoesCliente.find((notificacao) => !notificacao.lida) ?? null;
 
 
-  const carregarProfissionais = useCallback(async (atualizando = false) => {
+  const carregarProfissionais = useCallback(async (
+    atualizando = false,
+    termo = searchQueryRef.current.trim()
+  ) => {
+    const requestId = ++professionalsRequestId.current;
     try {
       if (atualizando) setRefreshingProfessionals(true);
       else setLoadingProfessionals(true);
       setProfessionalsError("");
-      setProfessionals(await buscarPrestadoresProximos());
+      const resultado = termo
+        ? (await buscarPrestadoresPorTermo(termo, 0, 30)).content
+        : await buscarPrestadoresProximos();
+      if (requestId === professionalsRequestId.current) {
+        setProfessionals(resultado);
+      }
     } catch (error) {
-      setProfessionalsError(
-        error instanceof Error
-          ? error.message
-          : "Não foi possível carregar os profissionais."
-      );
+      if (requestId === professionalsRequestId.current) {
+        setProfessionals([]);
+        setProfessionalsError(
+          error instanceof Error
+            ? error.message
+            : "Não foi possível carregar os profissionais."
+        );
+      }
     } finally {
-      if (atualizando) setRefreshingProfessionals(false);
-      else setLoadingProfessionals(false);
+      if (requestId === professionalsRequestId.current) {
+        setRefreshingProfessionals(false);
+        setLoadingProfessionals(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    void carregarProfissionais();
-  }, [carregarProfissionais]);
+    const delay = termoBusca ? 350 : 0;
+    const timer = setTimeout(() => {
+      void carregarProfissionais(false, termoBusca);
+    }, delay);
+
+    return () => clearTimeout(timer);
+  }, [carregarProfissionais, termoBusca]);
 
   useEffect(() => {
     if (!user?.id || localizacaoAutorizada !== true) return;
@@ -83,7 +107,7 @@ export default function HomeScreen() {
     if (usuarioAtualizadoComLocalizacao.current === usuarioId) return;
 
     usuarioAtualizadoComLocalizacao.current = usuarioId;
-    void carregarProfissionais();
+    void carregarProfissionais(false, searchQueryRef.current.trim());
   }, [carregarProfissionais, localizacaoAutorizada, user?.id]);
 
   
@@ -185,35 +209,69 @@ export default function HomeScreen() {
             placeholder="Buscar profissionais, serviços..."
             placeholderTextColor={Colors.gray}
             style={styles.searchInput}
+            value={searchQuery}
+            onChangeText={(value) => {
+              searchQueryRef.current = value;
+              setSearchQuery(value);
+            }}
+            returnKeyType="search"
+            accessibilityLabel="Buscar profissionais e serviços"
           />
+          {searchQuery.length > 0 ? (
+            <TouchableOpacity
+              onPress={() => {
+                searchQueryRef.current = "";
+                setSearchQuery("");
+              }}
+              style={styles.clearSearchButton}
+              accessibilityRole="button"
+              accessibilityLabel="Limpar busca"
+            >
+              <MaterialIcons name="close" size={19} color={Colors.gray} />
+            </TouchableOpacity>
+          ) : null}
         </View>
 
         {/* Categories */}
-        <SectionHeader title="Categorias" style={styles.sectionHeader} />
-        <View style={styles.categoriesGrid}>
-          {categories.map((category) => (
-            <CategoryCard
-              key={category.title}
-              title={category.title}
-              icon={category.icon}
-              onPress={() =>
-                router.push({
-                  pathname: "/category-providers",
-                  params: { 
-                    category: category.title,
-                    categoriaId: String(category.id),
-                  },
-                })
-              }
-            />
-          ))}
-        </View>
+        {!termoBusca ? (
+          <>
+            <SectionHeader title="Categorias" style={styles.sectionHeader} />
+            <View style={styles.categoriesGrid}>
+              {categories.map((category) => (
+                <CategoryCard
+                  key={category.title}
+                  title={category.title}
+                  icon={category.icon}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/category-providers",
+                      params: {
+                        category: category.title,
+                        categoriaId: String(category.id),
+                      },
+                    })
+                  }
+                />
+              ))}
+            </View>
+          </>
+        ) : null}
 
         {/* Professionals */}
         <SectionHeader
-          title={usandoProximidade ? "Profissionais próximos" : "Profissionais disponíveis"}
-          subtitle="Ver todos"
-          onSubtitlePress={() => router.push("/nearby-professionals" as Href)}
+          title={
+            termoBusca
+              ? `Resultados para “${termoBusca}”`
+              : usandoProximidade
+                ? "Profissionais próximos"
+                : "Profissionais disponíveis"
+          }
+          subtitle={termoBusca ? undefined : "Ver todos"}
+          onSubtitlePress={
+            termoBusca
+              ? undefined
+              : () => router.push("/nearby-professionals" as Href)
+          }
           style={styles.sectionHeader}
         />
         <View style={styles.professionalsContainer}>
@@ -223,7 +281,9 @@ export default function HomeScreen() {
             <Text style={styles.professionalsMessage}>{professionalsError}</Text>
           ) : professionals.length === 0 ? (
             <Text style={styles.professionalsMessage}>
-              Nenhum profissional disponível no momento.
+              {termoBusca
+                ? `Nenhum profissional encontrado para “${termoBusca}”.`
+                : "Nenhum profissional disponível no momento."}
             </Text>
           ) : professionals.map((professional) => (
             <ProfessionalCard
@@ -407,6 +467,12 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 15,
     color: Colors.black,
+  },
+  clearSearchButton: {
+    width: 36,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
   },
   sectionHeader: {
     marginHorizontal: 22,

@@ -250,6 +250,8 @@ export async function atualizarLocalizacaoPrestador(): Promise<LocalizacaoPresta
 // ---- Perfil do prestador ----
 
 export interface ServicoPrestador {
+  id: number | null;
+  personalizado: boolean;
   titulo: string;
   descricao: string;
   valorMedio: number;
@@ -314,4 +316,180 @@ export async function buscarPerfilPrestador(prestadorId: number): Promise<Perfil
 
 export async function buscarMeuPerfilPrestador(): Promise<PerfilPrestador> {
   return carregarPerfilPrestador(`${API_URL}/prestadores/me/perfil`);
+}
+
+export async function atualizarCategoriasPrestador(
+  categoriasIds: number[]
+): Promise<string[]> {
+  if (
+    categoriasIds.length === 0 ||
+    categoriasIds.some((id) => !Number.isSafeInteger(id) || id <= 0)
+  ) {
+    throw new Error("Selecione uma categoria válida.");
+  }
+
+  const storedToken = await getToken();
+  if (!storedToken || storedToken.expiresAt <= Date.now()) {
+    throw new Error("Sessão expirada. Entre novamente.");
+  }
+
+  const response = await fetch(`${API_URL}/prestadores/me/categorias`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${storedToken.accessToken}`,
+    },
+    body: JSON.stringify({ categoriasIds }),
+  });
+  const json = await response.json().catch(() => null);
+
+  if (!response.ok || !json?.success) {
+    throw new Error(
+      json?.erros?.[0] ??
+        json?.message ??
+        "Não foi possível atualizar a categoria profissional."
+    );
+  }
+
+  return Array.isArray(json.data) ? json.data : [];
+}
+
+export interface AtualizarPerfilPrestadorPayload {
+  descricao: string;
+  categoriasIds: number[];
+}
+
+export async function atualizarPerfilPrestador(
+  payload: AtualizarPerfilPrestadorPayload
+): Promise<PerfilPrestador> {
+  const descricao = payload.descricao.trim();
+  if (!descricao) {
+    throw new Error("Informe uma descrição profissional.");
+  }
+  if (descricao.length > 500) {
+    throw new Error("A descrição profissional deve ter no máximo 500 caracteres.");
+  }
+  if (
+    payload.categoriasIds.length === 0 ||
+    payload.categoriasIds.some((id) => !Number.isSafeInteger(id) || id <= 0)
+  ) {
+    throw new Error("Selecione uma categoria válida.");
+  }
+
+  validarConteudoPublico([
+    { nome: "descrição profissional", valor: descricao },
+  ]);
+
+  const storedToken = await getToken();
+  if (!storedToken || storedToken.expiresAt <= Date.now()) {
+    throw new Error("Sessão expirada. Entre novamente.");
+  }
+
+  const response = await fetch(`${API_URL}/prestadores/me/perfil`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${storedToken.accessToken}`,
+    },
+    body: JSON.stringify({
+      descricao,
+      categoriasIds: payload.categoriasIds,
+    }),
+  });
+  const json = await response.json().catch(() => null);
+
+  if (!response.ok || !json?.success) {
+    throw new Error(
+      json?.erros?.[0] ??
+        json?.message ??
+        "Não foi possível atualizar o perfil profissional."
+    );
+  }
+
+  return json.data;
+}
+
+export interface AdicionarServicoPrestadorPayload {
+  titulo: string;
+  descricao: string;
+}
+
+export async function adicionarServicoPrestador(
+  payload: AdicionarServicoPrestadorPayload
+): Promise<ServicoPrestador> {
+  const titulo = payload.titulo.trim();
+  const descricao = payload.descricao.trim();
+
+  if (!titulo) {
+    throw new Error("Informe o título do serviço.");
+  }
+  if (!descricao) {
+    throw new Error("Informe uma descrição do serviço.");
+  }
+  if (titulo.length > 80) {
+    throw new Error("O título deve ter no máximo 80 caracteres.");
+  }
+  if (descricao.length > 300) {
+    throw new Error("A descrição deve ter no máximo 300 caracteres.");
+  }
+
+  validarConteudoPublico([
+    { nome: "título do serviço", valor: titulo },
+    { nome: "descrição do serviço", valor: descricao },
+  ]);
+
+  const storedToken = await getToken();
+  if (!storedToken || storedToken.expiresAt <= Date.now()) {
+    throw new Error("Sessão expirada. Entre novamente.");
+  }
+
+  const response = await fetch(`${API_URL}/prestadores/me/servicos`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${storedToken.accessToken}`,
+    },
+    body: JSON.stringify({ titulo, descricao }),
+  });
+  const json = await response.json().catch(() => null);
+
+  if (!response.ok || !json?.success) {
+    throw new Error(
+      json?.erros?.[0] ??
+        json?.message ??
+        "Não foi possível adicionar o serviço."
+    );
+  }
+
+  return json.data;
+}
+
+export async function excluirServicoPrestador(servicoId: number): Promise<void> {
+  if (!Number.isSafeInteger(servicoId) || servicoId <= 0) {
+    throw new Error("Serviço inválido.");
+  }
+
+  const storedToken = await getToken();
+  if (!storedToken || storedToken.expiresAt <= Date.now()) {
+    throw new Error("Sessão expirada. Entre novamente.");
+  }
+
+  const response = await fetch(
+    `${API_URL}/prestadores/me/servicos/${servicoId}`,
+    {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${storedToken.accessToken}`,
+      },
+    }
+  );
+  const json = await response.json().catch(() => null);
+
+  if (!response.ok || !json?.success) {
+    throw new Error(
+      json?.erros?.[0] ??
+        json?.message ??
+        "Não foi possível excluir o serviço."
+    );
+  }
 }

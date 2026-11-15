@@ -5,6 +5,7 @@ import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Modal,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -18,7 +19,9 @@ import { ProfileAvatar } from "../../components/ui/profile-avatar";
 import { getInitials } from "../../utils/get-initials";
 import {
   buscarMeuPerfilPrestador,
+  excluirServicoPrestador,
   type PerfilPrestador,
+  type ServicoPrestador,
 } from "../../services/prestadorService";
 import { useAuth } from "../../contexts/auth-context";
 
@@ -63,6 +66,10 @@ export default function ProfessionalProfileScreen() {
   const [profile, setProfile] = useState<PerfilPrestador | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [deletingServiceId, setDeletingServiceId] = useState<number | null>(null);
+  const [serviceToDelete, setServiceToDelete] = useState<ServicoPrestador | null>(null);
+  const [deleteError, setDeleteError] = useState("");
+  const [serviceLimitVisible, setServiceLimitVisible] = useState(false);
 
   const carregarPerfil = useCallback(async () => {
     try {
@@ -98,6 +105,49 @@ export default function ProfessionalProfileScreen() {
     }
   }
 
+  function handleDeleteService(service: ServicoPrestador) {
+    if (!service.personalizado || !service.id) return;
+
+    setDeleteError("");
+    setServiceToDelete(service);
+  }
+
+  function closeDeleteModal() {
+    if (deletingServiceId !== null) return;
+    setDeleteError("");
+    setServiceToDelete(null);
+  }
+
+  async function confirmDeleteService() {
+    const service = serviceToDelete;
+    const serviceId = service?.id;
+    if (!service || !serviceId) return;
+
+    try {
+      setDeletingServiceId(serviceId);
+      setDeleteError("");
+      await excluirServicoPrestador(serviceId);
+      setProfile((current) =>
+        current
+          ? {
+              ...current,
+              servicos: current.servicos.filter((item) => item.id !== serviceId),
+            }
+          : current
+      );
+      setServiceToDelete(null);
+      Alert.alert("Serviço excluído", "O serviço foi removido do seu perfil.");
+    } catch (errorDeletingService) {
+      setDeleteError(
+        errorDeletingService instanceof Error
+          ? errorDeletingService.message
+          : "Não foi possível excluir o serviço. Tente novamente."
+      );
+    } finally {
+      setDeletingServiceId(null);
+    }
+  }
+
   async function handleMenuPress(label: string) {
     if (label === "Editar perfil") {
       router.push({
@@ -120,6 +170,15 @@ export default function ProfessionalProfileScreen() {
           "Você poderá tentar novamente por este botão quando quiser."
         );
       }
+      return;
+    }
+
+    if (label === "Adicionar serviço") {
+      if (profile && profile.servicos.length >= 3) {
+        setServiceLimitVisible(true);
+        return;
+      }
+      router.push("/add-professional-service");
       return;
     }
 
@@ -217,6 +276,18 @@ export default function ProfessionalProfileScreen() {
           </View>
         </View>
 
+        <View style={styles.aboutCard}>
+          <Text style={styles.sectionTitle}>Sobre o profissional</Text>
+          <Text
+            style={[
+              styles.aboutText,
+              !profile.descricao?.trim() && styles.aboutTextEmpty,
+            ]}
+          >
+            {profile.descricao?.trim() || "Nenhuma descrição profissional informada."}
+          </Text>
+        </View>
+
         <View style={styles.contactCard}>
           <Text style={styles.sectionTitle}>Contato</Text>
           <View style={styles.contactItem}>
@@ -235,21 +306,37 @@ export default function ProfessionalProfileScreen() {
           <View style={styles.emptyServicesCard}>
             <Text style={styles.stateText}>Nenhum serviço cadastrado.</Text>
           </View>
-        ) : profile.servicos.map((service) => (
-          <View key={service.titulo} style={styles.serviceCard}>
+        ) : profile.servicos.map((service, index) => (
+          <View
+            key={service.id ?? `${service.titulo}-${index}`}
+            style={styles.serviceCard}
+          >
             <View style={styles.serviceInfo}>
               <Text style={styles.serviceTitle}>{service.titulo}</Text>
               <Text style={styles.serviceSubtitle}>{service.descricao}</Text>
             </View>
-            <View style={styles.serviceRight}>
-              <Text style={styles.servicePrice}>{formatCurrency(service.valorMedio ?? 0)}</Text>
-              <View style={styles.serviceRating}>
-                <MaterialIcons name="star" size={12} color={Colors.warning} />
-                <Text style={styles.serviceRatingText}>
-                  {(service.avaliacao ?? 0).toFixed(1)}
-                </Text>
+            {service.personalizado && service.id ? (
+              <View style={styles.serviceRight}>
+                <TouchableOpacity
+                  style={styles.deleteServiceButton}
+                  onPress={() => handleDeleteService(service)}
+                  disabled={deletingServiceId === service.id}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Excluir serviço ${service.titulo}`}
+                >
+                  {deletingServiceId === service.id ? (
+                    <ActivityIndicator size="small" color={Colors.error} />
+                  ) : (
+                    <MaterialIcons
+                      name="delete-outline"
+                      size={19}
+                      color={Colors.error}
+                    />
+                  )}
+                </TouchableOpacity>
               </View>
-            </View>
+            ) : null}
           </View>
         ))}
 
@@ -283,6 +370,98 @@ export default function ProfessionalProfileScreen() {
           ))}
         </View>
       </ScrollView>
+
+      <Modal
+        visible={serviceToDelete !== null}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={closeDeleteModal}
+      >
+        <View style={styles.modalOverlay}>
+          <View
+            style={styles.deleteModal}
+            accessibilityViewIsModal
+            accessibilityLabel="Confirmar exclusão do serviço"
+          >
+            <View style={styles.deleteModalIcon}>
+              <MaterialIcons name="delete-outline" size={24} color={Colors.error} />
+            </View>
+            <Text style={styles.deleteModalTitle}>Excluir serviço?</Text>
+            <Text style={styles.deleteModalText}>
+              {serviceToDelete
+                ? `“${serviceToDelete.titulo}” será removido do seu perfil.`
+                : "Este serviço será removido do seu perfil."}
+            </Text>
+
+            {deleteError ? (
+              <Text style={styles.deleteModalError}>{deleteError}</Text>
+            ) : null}
+
+            <View style={styles.deleteModalActions}>
+              <TouchableOpacity
+                style={styles.cancelDeleteButton}
+                onPress={closeDeleteModal}
+                disabled={deletingServiceId !== null}
+                activeOpacity={0.75}
+                accessibilityRole="button"
+              >
+                <Text style={styles.cancelDeleteButtonText}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.confirmDeleteButton}
+                onPress={() => void confirmDeleteService()}
+                disabled={deletingServiceId !== null}
+                activeOpacity={0.75}
+                accessibilityRole="button"
+              >
+                {deletingServiceId !== null ? (
+                  <ActivityIndicator size="small" color={Colors.white} />
+                ) : (
+                  <Text style={styles.confirmDeleteButtonText}>Excluir</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={serviceLimitVisible}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setServiceLimitVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View
+            style={styles.deleteModal}
+            accessibilityViewIsModal
+            accessibilityLabel="Limite de serviços atingido"
+          >
+            <View style={[styles.deleteModalIcon, styles.limitModalIcon]}>
+              <MaterialIcons
+                name="info-outline"
+                size={25}
+                color={Colors.primary}
+              />
+            </View>
+            <Text style={styles.deleteModalTitle}>Limite de serviços atingido</Text>
+            <Text style={styles.deleteModalText}>
+              Você já cadastrou 3 serviços. Exclua um serviço existente para
+              adicionar outro.
+            </Text>
+            <TouchableOpacity
+              style={styles.limitModalButton}
+              onPress={() => setServiceLimitVisible(false)}
+              activeOpacity={0.75}
+              accessibilityRole="button"
+            >
+              <Text style={styles.limitModalButtonText}>Entendi</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       <ProfessionalNavBar active="perfil" />
     </SafeAreaView>
@@ -408,6 +587,26 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
     marginVertical: 4,
   },
+  aboutCard: {
+    backgroundColor: Colors.white,
+    marginHorizontal: 20,
+    borderRadius: 18,
+    padding: 18,
+    marginBottom: 16,
+    shadowColor: "#000",
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3,
+  },
+  aboutText: {
+    color: Colors.textSecondary,
+    fontSize: 14,
+    lineHeight: 21,
+  },
+  aboutTextEmpty: {
+    fontStyle: "italic",
+  },
   contactCard: {
     backgroundColor: Colors.white,
     marginHorizontal: 20,
@@ -481,22 +680,108 @@ const styles = StyleSheet.create({
   },
   serviceRight: {
     alignItems: "flex-end",
-    gap: 4,
   },
-  servicePrice: {
-    fontSize: 15,
-    fontWeight: "800",
-    color: "#111",
-  },
-  serviceRating: {
-    flexDirection: "row",
+  deleteServiceButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: "#FEF2F2",
     alignItems: "center",
-    gap: 3,
+    justifyContent: "center",
+    marginBottom: 2,
   },
-  serviceRatingText: {
-    fontSize: 12,
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 42, 0.56)",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 24,
+  },
+  deleteModal: {
+    width: "100%",
+    maxWidth: 380,
+    backgroundColor: Colors.white,
+    borderRadius: 20,
+    padding: 22,
+    alignItems: "center",
+  },
+  deleteModalIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "#FEF2F2",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 14,
+  },
+  limitModalIcon: {
+    backgroundColor: Colors.primaryLight,
+  },
+  deleteModalTitle: {
+    color: Colors.text,
+    fontSize: 18,
+    fontWeight: "800",
+    marginBottom: 8,
+  },
+  deleteModalText: {
     color: Colors.textSecondary,
-    fontWeight: "600",
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: "center",
+  },
+  deleteModalError: {
+    color: Colors.error,
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: "center",
+    marginTop: 12,
+  },
+  deleteModalActions: {
+    width: "100%",
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 22,
+  },
+  cancelDeleteButton: {
+    flex: 1,
+    minHeight: 46,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cancelDeleteButtonText: {
+    color: Colors.text,
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  confirmDeleteButton: {
+    flex: 1,
+    minHeight: 46,
+    borderRadius: 12,
+    backgroundColor: Colors.error,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  confirmDeleteButtonText: {
+    color: Colors.white,
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  limitModalButton: {
+    width: "100%",
+    minHeight: 46,
+    borderRadius: 12,
+    backgroundColor: Colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 22,
+  },
+  limitModalButtonText: {
+    color: Colors.white,
+    fontSize: 14,
+    fontWeight: "800",
   },
   menuCard: {
     backgroundColor: Colors.white,

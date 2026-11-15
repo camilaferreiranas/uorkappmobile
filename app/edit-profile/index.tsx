@@ -1,6 +1,6 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Href, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   Alert,
@@ -23,6 +23,23 @@ import { erroTelefoneBrasileiro } from "../../utils/validar-telefone";
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
+
+function formatDocumento(value: string, type: "CPF" | "CNPJ"): string {
+  const digits = value.replace(/\D/g, "").slice(0, type === "CPF" ? 11 : 14);
+
+  if (type === "CPF") {
+    return digits
+      .replace(/^(\d{3})(\d)/, "$1.$2")
+      .replace(/^(\d{3})\.(\d{3})(\d)/, "$1.$2.$3")
+      .replace(/\.(\d{3})(\d)/, ".$1-$2");
+  }
+
+  return digits
+    .replace(/^(\d{2})(\d)/, "$1.$2")
+    .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
+    .replace(/\.(\d{3})(\d)/, ".$1/$2")
+    .replace(/(\/\d{4})(\d)/, "$1-$2");
+}
 
 function getPhotoContentType(
   asset: ImagePicker.ImagePickerAsset
@@ -53,6 +70,9 @@ export default function EditProfileScreen() {
   const [telefone, setTelefone] = useState("");
   const [senha, setSenha] = useState("");
   const [confirmacaoSenha, setConfirmacaoSenha] = useState("");
+  const [documentoExpanded, setDocumentoExpanded] = useState(false);
+  const [senhaExpanded, setSenhaExpanded] = useState(false);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [photoLoading, setPhotoLoading] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -62,23 +82,54 @@ export default function EditProfileScreen() {
     setNome(user.nome ?? "");
     setSobrenome(user.sobrenome ?? "");
     setEmail(user.email ?? "");
-    setTipoPessoa(user.tipoPessoa ?? "CPF");
-    setDocumento(user.documento ?? "");
+    const tipoDocumento = user.tipoPessoa ?? "CPF";
+    setTipoPessoa(tipoDocumento);
+    setDocumento(
+      (user.documento ?? "")
+        .replace(/\D/g, "")
+        .slice(0, tipoDocumento === "CPF" ? 11 : 14)
+    );
     setTelefone(user.telefone ?? "");
   }, [user]);
 
   const telefoneError = useMemo(() => erroTelefoneBrasileiro(telefone), [telefone]);
 
+  const documentoError = useMemo(
+    () => (!documento.trim() ? `Informe o ${tipoPessoa}.` : ""),
+    [documento, tipoPessoa]
+  );
+
+  const novaSenhaError = useMemo(
+    () =>
+      senha && senha.length < 8
+        ? "A nova senha deve ter ao menos 8 caracteres."
+        : "",
+    [senha]
+  );
+
+  const confirmacaoSenhaError = useMemo(
+    () => (senha !== confirmacaoSenha ? "As senhas não coincidem." : ""),
+    [confirmacaoSenha, senha]
+  );
+
+  const senhaError = novaSenhaError || confirmacaoSenhaError;
+
   const formError = useMemo(() => {
     if (!nome.trim()) return "Informe o nome.";
     if (!sobrenome.trim()) return "Informe o sobrenome.";
     if (!emailRegex.test(email.trim())) return "Informe um e-mail válido.";
-    if (!documento.trim()) return `Informe o ${tipoPessoa}.`;
+    if (documentoError) return documentoError;
     if (telefoneError) return telefoneError;
-    if (senha && senha.length < 8) return "A nova senha deve ter ao menos 8 caracteres.";
-    if (senha !== confirmacaoSenha) return "As senhas não coincidem.";
+    if (senhaError) return senhaError;
     return "";
-  }, [confirmacaoSenha, documento, email, nome, senha, sobrenome, telefoneError, tipoPessoa]);
+  }, [
+    documentoError,
+    email,
+    nome,
+    senhaError,
+    sobrenome,
+    telefoneError,
+  ]);
 
   function handleTipoPessoaChange(type: "CPF" | "CNPJ") {
     setTipoPessoa(type);
@@ -159,6 +210,10 @@ export default function EditProfileScreen() {
   }
 
   async function handleSave() {
+    setSubmitAttempted(true);
+
+    if (documentoError) setDocumentoExpanded(true);
+    if (senhaError) setSenhaExpanded(true);
     if (formError || !user) return;
 
     setLoading(true);
@@ -250,8 +305,28 @@ export default function EditProfileScreen() {
           ) : null}
         </View>
 
+        {isProfessional ? (
+          <View style={styles.profileTabs}>
+            <View style={[styles.profileTab, styles.profileTabActive]}>
+              <Text style={styles.profileTabTextActive}>Pessoal</Text>
+            </View>
+            <TouchableOpacity
+              style={styles.profileTab}
+              onPress={() => router.push("/edit-professional-profile" as Href)}
+              activeOpacity={0.75}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: false }}
+              accessibilityLabel="Editar perfil profissional"
+            >
+              <Text style={styles.profileTabText}>Profissional</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
         <Text style={styles.description}>
-          Atualize suas informações pessoais. O endereço é alterado separadamente.
+          {isProfessional
+            ? "Atualize suas informações pessoais."
+            : "Atualize suas informações pessoais. O endereço é alterado separadamente."}
         </Text>
 
         <View style={styles.card}>
@@ -281,39 +356,75 @@ export default function EditProfileScreen() {
             autoComplete="email"
           />
 
-          <Text style={styles.fieldLabel}>Tipo de pessoa</Text>
-          <View style={styles.typeSelector}>
-            {(["CPF", "CNPJ"] as const).map((type) => (
-              <TouchableOpacity
-                key={type}
-                style={[
-                  styles.typeOption,
-                  tipoPessoa === type && styles.typeOptionSelected,
-                  tipoPessoa === type && { backgroundColor: theme.primary },
-                ]}
-                onPress={() => handleTipoPessoaChange(type)}
-              >
-                <Text
-                  style={[
-                    styles.typeOptionText,
-                    tipoPessoa === type && styles.typeOptionTextSelected,
-                  ]}
-                >
-                  {type}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+          <TouchableOpacity
+            style={styles.collapsibleRow}
+            onPress={() => setDocumentoExpanded((current) => !current)}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: documentoExpanded }}
+            accessibilityLabel={`Documento, ${tipoPessoa}, ${
+              formatDocumento(documento, tipoPessoa) || "não informado"
+            }`}
+            accessibilityHint={
+              documentoExpanded
+                ? "Toque para recolher a edição do documento"
+                : "Toque para editar o documento"
+            }
+          >
+            <View style={styles.collapsibleRowContent}>
+              <Text style={styles.collapsibleRowTitle}>Documento</Text>
+              <Text style={styles.collapsibleRowValue}>
+                {tipoPessoa} · {formatDocumento(documento, tipoPessoa) || "Não informado"}
+              </Text>
+            </View>
+            <MaterialIcons
+              name={documentoExpanded ? "keyboard-arrow-up" : "keyboard-arrow-down"}
+              size={24}
+              color={theme.primary}
+            />
+          </TouchableOpacity>
 
-          <Input
-            label={tipoPessoa}
-            focusColor={theme.primary}
-            value={documento}
-            onChangeText={handleDocumentoChange}
-            keyboardType="numeric"
-            placeholder={`Digite o ${tipoPessoa}`}
-            maxLength={tipoPessoa === "CPF" ? 11 : 14}
-          />
+          {documentoExpanded ? (
+            <View style={styles.collapsibleContent}>
+              <Text style={styles.fieldLabel}>Tipo de pessoa</Text>
+              <View style={styles.typeSelector}>
+                {(["CPF", "CNPJ"] as const).map((type) => (
+                  <TouchableOpacity
+                    key={type}
+                    style={[
+                      styles.typeOption,
+                      tipoPessoa === type && styles.typeOptionSelected,
+                      tipoPessoa === type && { backgroundColor: theme.primary },
+                    ]}
+                    onPress={() => handleTipoPessoaChange(type)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: tipoPessoa === type }}
+                  >
+                    <Text
+                      style={[
+                        styles.typeOptionText,
+                        tipoPessoa === type && styles.typeOptionTextSelected,
+                      ]}
+                    >
+                      {type}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <Input
+                label={tipoPessoa}
+                focusColor={theme.primary}
+                value={formatDocumento(documento, tipoPessoa)}
+                onChangeText={handleDocumentoChange}
+                keyboardType="numeric"
+                placeholder={`Digite o ${tipoPessoa}`}
+                maxLength={tipoPessoa === "CPF" ? 14 : 18}
+                error={submitAttempted ? documentoError : undefined}
+              />
+            </View>
+          ) : null}
+
           <Input
             label="Telefone"
             focusColor={theme.primary}
@@ -324,26 +435,61 @@ export default function EditProfileScreen() {
             autoComplete="tel"
             error={telefoneError}
           />
-          <Input
-            label="Nova senha (opcional)"
-            focusColor={theme.primary}
-            value={senha}
-            onChangeText={setSenha}
-            secureTextEntry
-            placeholder="Mínimo de 8 caracteres"
-            textContentType="newPassword"
-          />
-          <Input
-            label="Confirmar nova senha"
-            focusColor={theme.primary}
-            value={confirmacaoSenha}
-            onChangeText={setConfirmacaoSenha}
-            secureTextEntry
-            placeholder="Repita a nova senha"
-            textContentType="newPassword"
-          />
+          <TouchableOpacity
+            style={styles.collapsibleRow}
+            onPress={() => setSenhaExpanded((current) => !current)}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: senhaExpanded }}
+            accessibilityLabel="Alterar senha"
+            accessibilityHint={
+              senhaExpanded
+                ? "Toque para recolher os campos de senha"
+                : "Toque para exibir os campos de senha"
+            }
+          >
+            <View style={styles.collapsibleRowContent}>
+              <Text style={styles.collapsibleRowTitle}>Alterar senha</Text>
+              {senha ? (
+                <Text style={styles.collapsibleRowValue}>Nova senha preenchida</Text>
+              ) : null}
+            </View>
+            <MaterialIcons
+              name={senhaExpanded ? "keyboard-arrow-up" : "keyboard-arrow-down"}
+              size={24}
+              color={theme.primary}
+            />
+          </TouchableOpacity>
 
-          {formError && formError !== telefoneError ? (
+          {senhaExpanded ? (
+            <View style={styles.collapsibleContent}>
+              <Input
+                label="Nova senha"
+                focusColor={theme.primary}
+                value={senha}
+                onChangeText={setSenha}
+                secureTextEntry
+                placeholder="Mínimo de 8 caracteres"
+                textContentType="newPassword"
+                error={submitAttempted ? novaSenhaError : undefined}
+              />
+              <Input
+                label="Confirmar nova senha"
+                focusColor={theme.primary}
+                value={confirmacaoSenha}
+                onChangeText={setConfirmacaoSenha}
+                secureTextEntry
+                placeholder="Repita a nova senha"
+                textContentType="newPassword"
+                error={submitAttempted ? confirmacaoSenhaError : undefined}
+              />
+            </View>
+          ) : null}
+
+          {formError &&
+          formError !== telefoneError &&
+          formError !== documentoError &&
+          formError !== senhaError ? (
             <Text style={styles.errorText}>{formError}</Text>
           ) : null}
           {submitError ? <Text style={styles.errorText}>{submitError}</Text> : null}
@@ -352,12 +498,12 @@ export default function EditProfileScreen() {
             title="Salvar alterações"
             onPress={handleSave}
             loading={loading}
-            disabled={!!formError || !user || photoLoading}
+            disabled={!user || photoLoading}
             style={[
               styles.saveButton,
               {
                 backgroundColor:
-                  formError || !user || photoLoading
+                  !user || photoLoading
                     ? theme.primaryLight
                     : theme.primary,
               },
@@ -377,6 +523,38 @@ const styles = StyleSheet.create({
   content: {
     padding: 20,
     paddingBottom: 48,
+  },
+  profileTabs: {
+    flexDirection: "row",
+    backgroundColor: Colors.white,
+    borderRadius: 16,
+    padding: 4,
+    marginBottom: 24,
+    shadowColor: "#000",
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3,
+  },
+  profileTab: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  profileTabActive: {
+    backgroundColor: ProfessionalColors.primary,
+  },
+  profileTabText: {
+    color: Colors.textSecondary,
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  profileTabTextActive: {
+    color: Colors.white,
+    fontSize: 14,
+    fontWeight: "800",
   },
   photoSection: {
     alignItems: "center",
@@ -436,6 +614,36 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "600",
     marginBottom: 8,
+  },
+  collapsibleRow: {
+    minHeight: 64,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    marginBottom: 20,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  collapsibleRowContent: {
+    flex: 1,
+  },
+  collapsibleRowTitle: {
+    color: Colors.text,
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  collapsibleRowValue: {
+    color: Colors.textSecondary,
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: 3,
+  },
+  collapsibleContent: {
+    marginTop: -6,
   },
   typeSelector: {
     flexDirection: "row",
