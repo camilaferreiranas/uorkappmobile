@@ -143,14 +143,20 @@ export default function ProfileScreen() {
         <SectionHeader
           title="Serviços"
           subtitle={
-            profile.servicos.length > 0
-              ? `a partir de ${formatCurrency(
-                  Math.min(...profile.servicos.map((s) => s.valorMedio))
-                )}`
-              : "Nenhum serviço cadastrado"
+            profile.servicos.length === 0
+              ? "Nenhum serviço cadastrado"
+              : undefined
           }
           style={styles.servicesHeader}
         />
+
+        {/*
+          Preço mínimo temporariamente oculto da tela de contratação.
+          Para reativar, use novamente este valor no subtitle do SectionHeader:
+          `a partir de ${formatCurrency(
+            Math.min(...profile.servicos.map((s) => s.valorMedio))
+          )}`
+        */}
 
         {profile.servicos.map((service) => (
           <ServiceCard

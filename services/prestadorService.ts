@@ -412,6 +412,7 @@ export async function atualizarPerfilPrestador(
 export interface AdicionarServicoPrestadorPayload {
   titulo: string;
   descricao: string;
+  valor: number;
 }
 
 export async function adicionarServicoPrestador(
@@ -419,6 +420,7 @@ export async function adicionarServicoPrestador(
 ): Promise<ServicoPrestador> {
   const titulo = payload.titulo.trim();
   const descricao = payload.descricao.trim();
+  const valor = payload.valor;
 
   if (!titulo) {
     throw new Error("Informe o título do serviço.");
@@ -431,6 +433,9 @@ export async function adicionarServicoPrestador(
   }
   if (descricao.length > 300) {
     throw new Error("A descrição deve ter no máximo 300 caracteres.");
+  }
+  if (!Number.isFinite(valor) || valor <= 0 || valor > 99999999.99) {
+    throw new Error("Informe um valor válido para o serviço.");
   }
 
   validarConteudoPublico([
@@ -449,7 +454,7 @@ export async function adicionarServicoPrestador(
       "Content-Type": "application/json",
       Authorization: `Bearer ${storedToken.accessToken}`,
     },
-    body: JSON.stringify({ titulo, descricao }),
+    body: JSON.stringify({ titulo, descricao, valor }),
   });
   const json = await response.json().catch(() => null);
 

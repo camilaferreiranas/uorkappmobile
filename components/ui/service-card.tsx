@@ -21,10 +21,14 @@ export function ServiceCard({ title, price, subtitle, rating, onPress }: Service
       </View>
       <View style={styles.priceContainer}>
         <Text style={styles.price}>{price}</Text>
+        {/*
+          Avaliação temporariamente oculta na tela de contratação.
+          Mantida comentada para que possa ser reativada futuramente.
         <View style={styles.ratingBadge}>
           <MaterialIcons name="star" size={14} color={Colors.warning} />
           <Text style={styles.ratingText}>{rating.toFixed(1)}</Text>
         </View>
+        */}
       </View>
     </Card>
     </TouchableOpacity>

@@ -33,6 +33,15 @@ function formatCurrency(value: number) {
   });
 }
 
+function formatServiceValue(value: number) {
+  return value.toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
 function formatPhone(phone: string | null) {
   if (!phone) return "Telefone não informado";
   const digits = phone.replace(/\D/g, "");
@@ -315,8 +324,11 @@ export default function ProfessionalProfileScreen() {
               <Text style={styles.serviceTitle}>{service.titulo}</Text>
               <Text style={styles.serviceSubtitle}>{service.descricao}</Text>
             </View>
-            {service.personalizado && service.id ? (
-              <View style={styles.serviceRight}>
+            <View style={styles.serviceRight}>
+              <Text style={styles.serviceValue}>
+                {formatServiceValue(service.valorMedio)}
+              </Text>
+              {service.personalizado && service.id ? (
                 <TouchableOpacity
                   style={styles.deleteServiceButton}
                   onPress={() => handleDeleteService(service)}
@@ -335,8 +347,8 @@ export default function ProfessionalProfileScreen() {
                     />
                   )}
                 </TouchableOpacity>
-              </View>
-            ) : null}
+              ) : null}
+            </View>
           </View>
         ))}
 
@@ -680,6 +692,13 @@ const styles = StyleSheet.create({
   },
   serviceRight: {
     alignItems: "flex-end",
+    marginLeft: 12,
+    gap: 6,
+  },
+  serviceValue: {
+    color: Colors.text,
+    fontSize: 14,
+    fontWeight: "800",
   },
   deleteServiceButton: {
     width: 36,

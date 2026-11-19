@@ -19,10 +19,27 @@ import { adicionarServicoPrestador } from "../services/prestadorService";
 const MAX_TITLE_LENGTH = 80;
 const MAX_DESCRIPTION_LENGTH = 300;
 
+function parseServiceValue(value: string): number | null {
+  const input = value.trim();
+  if (!input) return null;
+
+  const normalized = input.includes(",")
+    ? input.replace(/\./g, "").replace(",", ".")
+    : input;
+
+  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return null;
+
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) && parsed > 0 && parsed <= 99999999.99
+    ? parsed
+    : null;
+}
+
 export default function AddProfessionalServiceScreen() {
   const router = useRouter();
   const [titulo, setTitulo] = useState("");
   const [descricao, setDescricao] = useState("");
+  const [valor, setValor] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -35,7 +52,14 @@ export default function AddProfessionalServiceScreen() {
     () => (!descricao.trim() ? "Informe uma descrição do serviço." : ""),
     [descricao]
   );
-  const formError = tituloError || descricaoError;
+  const valorNumerico = useMemo(() => parseServiceValue(valor), [valor]);
+  const valorError = useMemo(() => {
+    if (!valor.trim()) return "Informe o valor cobrado pelo serviço.";
+    return valorNumerico === null
+      ? "Informe um valor válido, maior que zero e com até duas casas decimais."
+      : "";
+  }, [valor, valorNumerico]);
+  const formError = tituloError || descricaoError || valorError;
 
   async function handleSave() {
     setSubmitted(true);
@@ -44,7 +68,11 @@ export default function AddProfessionalServiceScreen() {
 
     setSaving(true);
     try {
-      await adicionarServicoPrestador({ titulo, descricao });
+      await adicionarServicoPrestador({
+        titulo,
+        descricao,
+        valor: valorNumerico!,
+      });
       Alert.alert(
         "Serviço adicionado",
         "O serviço já está disponível no seu perfil."
@@ -123,6 +151,21 @@ export default function AddProfessionalServiceScreen() {
           {submitted && descricaoError ? (
             <Text style={styles.fieldError}>{descricaoError}</Text>
           ) : null}
+
+          <Input
+            label="Valor cobrado pelo serviço"
+            value={valor}
+            onChangeText={(value) => {
+              setValor(value.replace(/[^\d.,]/g, ""));
+              setSubmitError("");
+            }}
+            focusColor={ProfessionalColors.primary}
+            placeholder="R$ 0,00"
+            keyboardType="decimal-pad"
+            maxLength={13}
+            error={submitted ? valorError : undefined}
+            accessibilityLabel="Valor cobrado pelo serviço"
+          />
 
           {submitError ? <Text style={styles.submitError}>{submitError}</Text> : null}
 
