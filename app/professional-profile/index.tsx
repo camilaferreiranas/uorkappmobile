@@ -6,6 +6,7 @@ import {
   ActivityIndicator,
   Alert,
   Modal,
+  Pressable,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -34,6 +35,8 @@ function formatCurrency(value: number) {
 }
 
 function formatServiceValue(value: number) {
+  if (value === 0) return "A combinar";
+
   return value.toLocaleString("pt-BR", {
     style: "currency",
     currency: "BRL",
@@ -79,6 +82,7 @@ export default function ProfessionalProfileScreen() {
   const [serviceToDelete, setServiceToDelete] = useState<ServicoPrestador | null>(null);
   const [deleteError, setDeleteError] = useState("");
   const [serviceLimitVisible, setServiceLimitVisible] = useState(false);
+  const [serviceMenu, setServiceMenu] = useState<ServicoPrestador | null>(null);
 
   const carregarPerfil = useCallback(async () => {
     try {
@@ -119,6 +123,30 @@ export default function ProfessionalProfileScreen() {
 
     setDeleteError("");
     setServiceToDelete(service);
+  }
+
+  function handleEditService() {
+    const service = serviceMenu;
+    if (!service?.id) return;
+
+    setServiceMenu(null);
+    router.push({
+      pathname: "/add-professional-service",
+      params: {
+        serviceId: String(service.id),
+        titulo: service.titulo,
+        descricao: service.descricao,
+        valor: String(service.valorMedio),
+      },
+    });
+  }
+
+  function handleDeleteServiceFromMenu() {
+    const service = serviceMenu;
+    if (!service) return;
+
+    setServiceMenu(null);
+    handleDeleteService(service);
   }
 
   function closeDeleteModal() {
@@ -325,27 +353,36 @@ export default function ProfessionalProfileScreen() {
               <Text style={styles.serviceSubtitle}>{service.descricao}</Text>
             </View>
             <View style={styles.serviceRight}>
-              <Text style={styles.serviceValue}>
-                {formatServiceValue(service.valorMedio)}
-              </Text>
+              <View
+                style={
+                  service.valorMedio === 0
+                    ? styles.negotiableServiceBadge
+                    : undefined
+                }
+              >
+                <Text
+                  style={[
+                    styles.serviceValue,
+                    service.valorMedio === 0 && styles.negotiableServiceText,
+                  ]}
+                >
+                  {formatServiceValue(service.valorMedio)}
+                </Text>
+              </View>
               {service.personalizado && service.id ? (
                 <TouchableOpacity
-                  style={styles.deleteServiceButton}
-                  onPress={() => handleDeleteService(service)}
+                  style={styles.serviceOptionsButton}
+                  onPress={() => setServiceMenu(service)}
                   disabled={deletingServiceId === service.id}
                   activeOpacity={0.7}
                   accessibilityRole="button"
-                  accessibilityLabel={`Excluir serviço ${service.titulo}`}
+                  accessibilityLabel={`Opções do serviço ${service.titulo}`}
                 >
-                  {deletingServiceId === service.id ? (
-                    <ActivityIndicator size="small" color={Colors.error} />
-                  ) : (
-                    <MaterialIcons
-                      name="delete-outline"
-                      size={19}
-                      color={Colors.error}
-                    />
-                  )}
+                  <MaterialIcons
+                    name="more-vert"
+                    size={22}
+                    color={Colors.primary}
+                  />
                 </TouchableOpacity>
               ) : null}
             </View>
@@ -382,6 +419,56 @@ export default function ProfessionalProfileScreen() {
           ))}
         </View>
       </ScrollView>
+
+      <Modal
+        visible={serviceMenu !== null}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setServiceMenu(null)}
+      >
+        <Pressable
+          style={styles.serviceActionOverlay}
+          onPress={() => setServiceMenu(null)}
+        >
+          <View
+            style={styles.serviceActionSheet}
+            onStartShouldSetResponder={() => true}
+            accessibilityViewIsModal
+            accessibilityLabel="Opções do serviço"
+          >
+            <Text style={styles.serviceActionTitle} numberOfLines={1}>
+              {serviceMenu?.titulo}
+            </Text>
+            <TouchableOpacity
+              style={styles.serviceActionButton}
+              onPress={handleEditService}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+            >
+              <MaterialIcons name="edit" size={21} color={Colors.primary} />
+              <Text style={styles.serviceActionText}>Editar serviço</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.serviceActionButton}
+              onPress={handleDeleteServiceFromMenu}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+            >
+              <MaterialIcons name="delete-outline" size={21} color={Colors.error} />
+              <Text style={styles.serviceActionDangerText}>Excluir serviço</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.serviceActionCancel}
+              onPress={() => setServiceMenu(null)}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+            >
+              <Text style={styles.serviceActionCancelText}>Cancelar</Text>
+            </TouchableOpacity>
+          </View>
+        </Pressable>
+      </Modal>
 
       <Modal
         visible={serviceToDelete !== null}
@@ -692,6 +779,7 @@ const styles = StyleSheet.create({
   },
   serviceRight: {
     alignItems: "flex-end",
+    alignSelf: "flex-start",
     marginLeft: 12,
     gap: 6,
   },
@@ -700,14 +788,73 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "800",
   },
-  deleteServiceButton: {
+  negotiableServiceBadge: {
+    backgroundColor: "#E8F4FB",
+    borderRadius: 999,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+  },
+  negotiableServiceText: {
+    color: "#0C4A6E",
+    fontSize: 13,
+  },
+  serviceOptionsButton: {
     width: 36,
     height: 36,
-    borderRadius: 10,
-    backgroundColor: "#FEF2F2",
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 2,
+  },
+  serviceActionOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 42, 0.48)",
+    justifyContent: "flex-end",
+    paddingHorizontal: 16,
+    paddingBottom: 24,
+  },
+  serviceActionSheet: {
+    backgroundColor: Colors.white,
+    borderRadius: 20,
+    padding: 16,
+  },
+  serviceActionTitle: {
+    color: Colors.text,
+    fontSize: 15,
+    fontWeight: "800",
+    paddingHorizontal: 4,
+    paddingBottom: 12,
+  },
+  serviceActionButton: {
+    minHeight: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+    paddingHorizontal: 4,
+  },
+  serviceActionText: {
+    color: Colors.text,
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  serviceActionDangerText: {
+    color: Colors.error,
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  serviceActionCancel: {
+    minHeight: 48,
+    borderRadius: 12,
+    backgroundColor: Colors.background,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 8,
+  },
+  serviceActionCancelText: {
+    color: Colors.textSecondary,
+    fontSize: 14,
+    fontWeight: "700",
   },
   modalOverlay: {
     flex: 1,

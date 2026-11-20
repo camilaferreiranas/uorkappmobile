@@ -163,7 +163,11 @@ export default function ProfileScreen() {
             key={service.titulo}
             title={service.titulo}
             subtitle={service.descricao}
-            price={formatCurrency(service.valorMedio)}
+            price={
+              service.valorMedio === 0
+                ? "A combinar"
+                : formatCurrency(service.valorMedio)
+            }
             rating={service.avaliacao}
             onPress={somenteConsulta ? undefined : () => openProposal(service.titulo)}
           />

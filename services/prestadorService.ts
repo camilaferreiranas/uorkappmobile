@@ -415,9 +415,9 @@ export interface AdicionarServicoPrestadorPayload {
   valor: number;
 }
 
-export async function adicionarServicoPrestador(
+function validarServicoPrestadorPayload(
   payload: AdicionarServicoPrestadorPayload
-): Promise<ServicoPrestador> {
+): AdicionarServicoPrestadorPayload {
   const titulo = payload.titulo.trim();
   const descricao = payload.descricao.trim();
   const valor = payload.valor;
@@ -434,7 +434,7 @@ export async function adicionarServicoPrestador(
   if (descricao.length > 300) {
     throw new Error("A descrição deve ter no máximo 300 caracteres.");
   }
-  if (!Number.isFinite(valor) || valor <= 0 || valor > 99999999.99) {
+  if (!Number.isFinite(valor) || valor < 0 || valor > 99999999.99) {
     throw new Error("Informe um valor válido para o serviço.");
   }
 
@@ -442,6 +442,14 @@ export async function adicionarServicoPrestador(
     { nome: "título do serviço", valor: titulo },
     { nome: "descrição do serviço", valor: descricao },
   ]);
+
+  return { titulo, descricao, valor };
+}
+
+export async function adicionarServicoPrestador(
+  payload: AdicionarServicoPrestadorPayload
+): Promise<ServicoPrestador> {
+  const dados = validarServicoPrestadorPayload(payload);
 
   const storedToken = await getToken();
   if (!storedToken || storedToken.expiresAt <= Date.now()) {
@@ -454,7 +462,7 @@ export async function adicionarServicoPrestador(
       "Content-Type": "application/json",
       Authorization: `Bearer ${storedToken.accessToken}`,
     },
-    body: JSON.stringify({ titulo, descricao, valor }),
+    body: JSON.stringify(dados),
   });
   const json = await response.json().catch(() => null);
 
@@ -463,6 +471,44 @@ export async function adicionarServicoPrestador(
       json?.erros?.[0] ??
         json?.message ??
         "Não foi possível adicionar o serviço."
+    );
+  }
+
+  return json.data;
+}
+
+export async function atualizarServicoPrestador(
+  servicoId: number,
+  payload: AdicionarServicoPrestadorPayload
+): Promise<ServicoPrestador> {
+  if (!Number.isSafeInteger(servicoId) || servicoId <= 0) {
+    throw new Error("Serviço inválido.");
+  }
+
+  const dados = validarServicoPrestadorPayload(payload);
+  const storedToken = await getToken();
+  if (!storedToken || storedToken.expiresAt <= Date.now()) {
+    throw new Error("Sessão expirada. Entre novamente.");
+  }
+
+  const response = await fetch(
+    `${API_URL}/prestadores/me/servicos/${servicoId}`,
+    {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${storedToken.accessToken}`,
+      },
+      body: JSON.stringify(dados),
+    }
+  );
+  const json = await response.json().catch(() => null);
+
+  if (!response.ok || !json?.success) {
+    throw new Error(
+      json?.erros?.[0] ??
+        json?.message ??
+        "Não foi possível atualizar o serviço."
     );
   }
 

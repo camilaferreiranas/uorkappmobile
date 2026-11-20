@@ -12,6 +12,8 @@ interface ServiceCardProps {
 }
 
 export function ServiceCard({ title, price, subtitle, rating, onPress }: ServiceCardProps) {
+  const isNegotiable = price === 'A combinar';
+
   return (
     <TouchableOpacity onPress={onPress} activeOpacity={onPress ? 0.7 : 1}>
     <Card style={styles.card}>
@@ -20,7 +22,11 @@ export function ServiceCard({ title, price, subtitle, rating, onPress }: Service
         <Text style={styles.subtitle}>{subtitle}</Text>
       </View>
       <View style={styles.priceContainer}>
-        <Text style={styles.price}>{price}</Text>
+        <View style={isNegotiable ? styles.negotiableBadge : undefined}>
+          <Text style={[styles.price, isNegotiable && styles.negotiableText]}>
+            {price}
+          </Text>
+        </View>
         {/*
           Avaliação temporariamente oculta na tela de contratação.
           Mantida comentada para que possa ser reativada futuramente.
@@ -60,12 +66,23 @@ const styles = StyleSheet.create({
   },
   priceContainer: {
     alignItems: 'flex-end',
+    alignSelf: 'flex-start',
   },
   price: {
     fontSize: 16,
     fontWeight: '700',
     color: Colors.ink,
-    marginBottom: 8,
+  },
+  negotiableBadge: {
+    backgroundColor: '#E8F4FB',
+    borderRadius: Radius.pill,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+  },
+  negotiableText: {
+    color: '#0C4A6E',
+    fontSize: 13,
+    fontWeight: '800',
   },
   ratingBadge: {
     flexDirection: 'row',

@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import {
   Alert,
@@ -14,7 +14,10 @@ import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { ProfileScreenHeader } from "../components/ui/profile-screen-header";
 import { Colors, ProfessionalColors } from "../constants/theme";
-import { adicionarServicoPrestador } from "../services/prestadorService";
+import {
+  adicionarServicoPrestador,
+  atualizarServicoPrestador,
+} from "../services/prestadorService";
 
 const MAX_TITLE_LENGTH = 80;
 const MAX_DESCRIPTION_LENGTH = 300;
@@ -30,16 +33,32 @@ function parseServiceValue(value: string): number | null {
   if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return null;
 
   const parsed = Number(normalized);
-  return Number.isFinite(parsed) && parsed > 0 && parsed <= 99999999.99
+  return Number.isFinite(parsed) && parsed >= 0 && parsed <= 99999999.99
     ? parsed
     : null;
 }
 
+function formatEditableValue(value?: string): string {
+  if (value == null || value.trim() === "") return "";
+  const parsed = Number(value);
+  return Number.isFinite(parsed)
+    ? parsed.toFixed(2).replace(".", ",")
+    : "";
+}
+
 export default function AddProfessionalServiceScreen() {
   const router = useRouter();
-  const [titulo, setTitulo] = useState("");
-  const [descricao, setDescricao] = useState("");
-  const [valor, setValor] = useState("");
+  const params = useLocalSearchParams<{
+    serviceId?: string;
+    titulo?: string;
+    descricao?: string;
+    valor?: string;
+  }>();
+  const serviceId = Number(params.serviceId);
+  const isEditing = Number.isSafeInteger(serviceId) && serviceId > 0;
+  const [titulo, setTitulo] = useState(params.titulo ?? "");
+  const [descricao, setDescricao] = useState(params.descricao ?? "");
+  const [valor, setValor] = useState(() => formatEditableValue(params.valor));
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -52,13 +71,15 @@ export default function AddProfessionalServiceScreen() {
     () => (!descricao.trim() ? "Informe uma descrição do serviço." : ""),
     [descricao]
   );
-  const valorNumerico = useMemo(() => parseServiceValue(valor), [valor]);
+  const valorNumerico = useMemo(
+    () => (valor.trim() ? parseServiceValue(valor) : 0),
+    [valor]
+  );
   const valorError = useMemo(() => {
-    if (!valor.trim()) return "Informe o valor cobrado pelo serviço.";
     return valorNumerico === null
-      ? "Informe um valor válido, maior que zero e com até duas casas decimais."
+      ? "Informe um valor válido, igual ou maior que zero e com até duas casas decimais."
       : "";
-  }, [valor, valorNumerico]);
+  }, [valorNumerico]);
   const formError = tituloError || descricaoError || valorError;
 
   async function handleSave() {
@@ -68,14 +89,21 @@ export default function AddProfessionalServiceScreen() {
 
     setSaving(true);
     try {
-      await adicionarServicoPrestador({
+      const payload = {
         titulo,
         descricao,
         valor: valorNumerico!,
-      });
+      };
+      if (isEditing) {
+        await atualizarServicoPrestador(serviceId, payload);
+      } else {
+        await adicionarServicoPrestador(payload);
+      }
       Alert.alert(
-        "Serviço adicionado",
-        "O serviço já está disponível no seu perfil."
+        isEditing ? "Serviço atualizado" : "Serviço adicionado",
+        isEditing
+          ? "As alterações já estão disponíveis no seu perfil."
+          : "O serviço já está disponível no seu perfil."
       );
       router.back();
     } catch (error) {
@@ -91,7 +119,10 @@ export default function AddProfessionalServiceScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["left", "right", "bottom"]}>
-      <ProfileScreenHeader title="Adicionar serviço" variant="professional" />
+      <ProfileScreenHeader
+        title={isEditing ? "Editar serviço" : "Adicionar serviço"}
+        variant="professional"
+      />
 
       <ScrollView
         contentContainerStyle={styles.content}
@@ -99,7 +130,9 @@ export default function AddProfessionalServiceScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Text style={styles.intro}>
-          Informe o serviço que você oferece para exibi-lo no seu perfil.
+          {isEditing
+            ? "Atualize as informações do serviço exibido no seu perfil."
+            : "Informe o serviço que você oferece para exibi-lo no seu perfil."}
         </Text>
 
         <View style={styles.card}>
@@ -170,7 +203,7 @@ export default function AddProfessionalServiceScreen() {
           {submitError ? <Text style={styles.submitError}>{submitError}</Text> : null}
 
           <Button
-            title="Adicionar serviço"
+            title={isEditing ? "Salvar alterações" : "Adicionar serviço"}
             onPress={() => void handleSave()}
             loading={saving}
             style={styles.saveButton}
