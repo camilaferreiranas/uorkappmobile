@@ -225,7 +225,7 @@ export default function ClientHistoryScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={["left", "right", "bottom"]}>
       <ProfileScreenHeader
-        title="Meus serviços"
+        title="Serviços contratados"
         subtitle="Acompanhe todos os serviços contratados"
       />
 

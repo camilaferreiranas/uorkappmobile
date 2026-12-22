@@ -99,7 +99,7 @@ function DemandCard({ demanda, onPress }: DemandCardProps) {
       onPress={onPress}
       activeOpacity={0.82}
       accessibilityRole="button"
-      accessibilityLabel={`Ver candidaturas da demanda ${demanda.titulo}`}
+      accessibilityLabel={`Ver candidaturas da solicitação ${demanda.titulo}`}
     >
       {primeiraFoto ? (
         <Image
@@ -108,7 +108,7 @@ function DemandCard({ demanda, onPress }: DemandCardProps) {
           contentFit="cover"
           transition={180}
           cachePolicy="disk"
-          accessibilityLabel={`Foto da demanda ${demanda.titulo}`}
+          accessibilityLabel={`Foto da solicitação ${demanda.titulo}`}
         />
       ) : null}
 
@@ -187,7 +187,7 @@ export default function MyDemandsScreen() {
       setErro(
         error instanceof Error
           ? error.message
-          : "Não foi possível carregar suas demandas."
+          : "Não foi possível carregar suas solicitações."
       );
     } finally {
       setCarregando(false);
@@ -209,14 +209,14 @@ export default function MyDemandsScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={["left", "right", "bottom"]}>
       <ProfileScreenHeader
-        title="Minhas demandas"
-        subtitle="Acompanhe tudo o que você publicou"
+        title="Solicitações publicadas"
+        subtitle="Acompanhe as solicitações que você publicou"
       />
 
       {carregando ? (
         <View style={styles.centerState}>
           <ActivityIndicator size="large" color={Colors.primary} />
-          <Text style={styles.stateText}>Carregando suas demandas...</Text>
+          <Text style={styles.stateText}>Carregando suas solicitações...</Text>
         </View>
       ) : erro ? (
         <View style={styles.centerState}>
@@ -230,7 +230,7 @@ export default function MyDemandsScreen() {
             onPress={() => void carregar()}
             activeOpacity={0.8}
             accessibilityRole="button"
-            accessibilityLabel="Tentar carregar as demandas novamente"
+            accessibilityLabel="Tentar carregar as solicitações novamente"
           >
             <MaterialIcons name="refresh" size={19} color={Colors.white} />
             <Text style={styles.retryText}>Tentar novamente</Text>
@@ -264,8 +264,8 @@ export default function MyDemandsScreen() {
             demandas.length > 0 ? (
               <Text style={styles.resultCount}>
                 {demandas.length === 1
-                  ? "1 demanda publicada"
-                  : `${demandas.length} demandas publicadas`}
+                  ? "1 solicitação publicada"
+                  : `${demandas.length} solicitações publicadas`}
               </Text>
             ) : null
           }
@@ -274,7 +274,7 @@ export default function MyDemandsScreen() {
               <View style={styles.emptyIcon}>
                 <MaterialIcons name="assignment" size={40} color={Colors.primary} />
               </View>
-              <Text style={styles.emptyTitle}>Você ainda não publicou demandas</Text>
+              <Text style={styles.emptyTitle}>Você ainda não publicou solicitações</Text>
               <Text style={styles.emptyText}>
                 Publique o serviço que precisa e encontre profissionais disponíveis.
               </Text>

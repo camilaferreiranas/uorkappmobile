@@ -15,8 +15,8 @@ import { useAuth } from "../../../contexts/auth-context";
 import { getInitials } from "../../../utils/get-initials";
 
 const menuItems = [
-  { icon: "history", label: "Meus serviços" },
-  { icon: "assignment", label: "Minhas demandas" },
+  { icon: "history", label: "Serviços contratados" },
+  { icon: "assignment", label: "Solicitações publicadas" },
   { icon: "edit", label: "Editar perfil" },
   { icon: "location-on", label: "Meu endereço" },
   { icon: "my-location", label: "Ativar localização" },
@@ -31,7 +31,7 @@ export default function PerfilScreen() {
   const { user, logout, autorizarLocalizacao } = useAuth();
 
   async function handleMenuPress(label: string) {
-    if (label === "Minhas demandas") {
+    if (label === "Solicitações publicadas") {
       router.push("/my-demands" as Href);
       return;
     }
@@ -67,7 +67,7 @@ export default function PerfilScreen() {
       return;
     }
 
-    if (label === "Meus serviços") {
+    if (label === "Serviços contratados") {
       router.push("/client-history");
       return;
     }
