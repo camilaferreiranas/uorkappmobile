@@ -1,7 +1,9 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Alert,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -48,6 +50,7 @@ function formatEditableValue(value?: string): string {
 
 export default function AddProfessionalServiceScreen() {
   const router = useRouter();
+  const scrollViewRef = useRef<ScrollView>(null);
   const params = useLocalSearchParams<{
     serviceId?: string;
     titulo?: string;
@@ -81,6 +84,12 @@ export default function AddProfessionalServiceScreen() {
       : "";
   }, [valorNumerico]);
   const formError = tituloError || descricaoError || valorError;
+
+  function manterValorVisivel() {
+    setTimeout(() => {
+      scrollViewRef.current?.scrollToEnd({ animated: true });
+    }, 250);
+  }
 
   async function handleSave() {
     setSubmitted(true);
@@ -124,18 +133,24 @@ export default function AddProfessionalServiceScreen() {
         variant="professional"
       />
 
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
+      <KeyboardAvoidingView
+        style={styles.keyboardAvoidingView}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
-        <Text style={styles.intro}>
-          {isEditing
-            ? "Atualize as informações do serviço exibido no seu perfil."
-            : "Informe o serviço que você oferece para exibi-lo no seu perfil."}
-        </Text>
+        <ScrollView
+          ref={scrollViewRef}
+          contentContainerStyle={styles.content}
+          keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <Text style={styles.intro}>
+            {isEditing
+              ? "Atualize as informações do serviço exibido no seu perfil."
+              : "Informe o serviço que você oferece para exibi-lo no seu perfil."}
+          </Text>
 
-        <View style={styles.card}>
+          <View style={styles.card}>
           <View style={styles.labelRow}>
             <Text style={styles.label}>Título</Text>
             <Text style={styles.characterCount}>
@@ -188,6 +203,7 @@ export default function AddProfessionalServiceScreen() {
           <Input
             label="Valor cobrado pelo serviço"
             value={valor}
+            onFocus={manterValorVisivel}
             onChangeText={(value) => {
               setValor(value.replace(/[^\d.,]/g, ""));
               setSubmitError("");
@@ -208,8 +224,9 @@ export default function AddProfessionalServiceScreen() {
             loading={saving}
             style={styles.saveButton}
           />
-        </View>
-      </ScrollView>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -218,6 +235,9 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+  keyboardAvoidingView: {
+    flex: 1,
   },
   content: {
     padding: 20,

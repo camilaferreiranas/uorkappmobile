@@ -3,7 +3,7 @@ import { Colors } from '../../constants/theme';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 const CONTAINER_H_PADDING = 44; // 2 × 22px from categoriesGrid paddingHorizontal
-const NUM_COLS = 4;
+const NUM_COLS = 3;
 const GAP = 12;
 
 interface CategoryCardProps {

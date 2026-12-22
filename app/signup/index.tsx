@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Linking, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { AuthHeader } from "../../components/ui/auth-header";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
@@ -13,6 +13,7 @@ import { useAuth } from "../../contexts/auth-context";
 import { createUser } from "../../services/userService";
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const TERMS_OF_SERVICE_URL = "https://uorkweb.vercel.app/";
 
 export default function SignupScreen() {
   const router = useRouter();
@@ -113,6 +114,14 @@ export default function SignupScreen() {
     }
   };
 
+  const handleOpenTerms = async () => {
+    try {
+      await Linking.openURL(TERMS_OF_SERVICE_URL);
+    } catch {
+      setSubmitError("Não foi possível abrir os Termos de Serviço.");
+    }
+  };
+
   return (
     <ScreenContainer>
       <AuthHeader
@@ -140,21 +149,33 @@ export default function SignupScreen() {
         </View>
         */}
 
-        <TouchableOpacity
-          style={styles.termsContainer}
-          onPress={() => setTermsAccepted((accepted) => !accepted)}
-          activeOpacity={0.8}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: termsAccepted }}
-          accessibilityLabel="Aceitar os Termos de Serviço"
-        >
-          <View style={[styles.checkbox, termsAccepted && styles.checkboxChecked]}>
-            {termsAccepted ? <Text style={styles.checkmark}>✓</Text> : null}
-          </View>
+        <View style={styles.termsContainer}>
+          <TouchableOpacity
+            style={styles.checkboxTouchTarget}
+            onPress={() => setTermsAccepted((accepted) => !accepted)}
+            activeOpacity={0.8}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: termsAccepted }}
+            accessibilityLabel="Aceitar os Termos de Serviço"
+            hitSlop={8}
+          >
+            <View style={[styles.checkbox, termsAccepted && styles.checkboxChecked]}>
+              {termsAccepted ? <Text style={styles.checkmark}>✓</Text> : null}
+            </View>
+          </TouchableOpacity>
           <Text style={styles.termsText}>
-            Li e aceito os <Text style={styles.termsTextStrong}>Termos de Serviço</Text>.
+            Li e aceito os{" "}
+            <Text
+              style={styles.termsTextStrong}
+              onPress={handleOpenTerms}
+              accessibilityRole="link"
+              accessibilityLabel="Abrir Termos de Serviço"
+            >
+              Termos de Serviço
+            </Text>
+            .
           </Text>
-        </TouchableOpacity>
+        </View>
 
         <Input
           label="Nome"
@@ -266,6 +287,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 10,
     marginBottom: 20,
+  },
+  checkboxTouchTarget: {
+    alignItems: "center",
+    justifyContent: "center",
   },
   checkbox: {
     width: 22,

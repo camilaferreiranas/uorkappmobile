@@ -810,7 +810,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(15, 23, 42, 0.48)",
     justifyContent: "flex-end",
     paddingHorizontal: 16,
-    paddingBottom: 24,
+    paddingBottom: 64,
   },
   serviceActionSheet: {
     backgroundColor: Colors.white,

@@ -492,30 +492,35 @@ export default function SendProposalScreen() {
         />
         {erros.urgencia ? <Text style={styles.fieldError}>{erros.urgencia}</Text> : null}
 
-        <View style={styles.photoSection}>
-          <Text style={styles.label}>Foto (opcional)</Text>
-          {foto ? (
-            <View style={styles.photoPreviewContainer}>
-              <Image source={{ uri: foto.uri }} style={styles.photoPreview} />
-              <TouchableOpacity
-                style={styles.removePhotoButton}
-                onPress={() => setFoto(undefined)}
-                accessibilityLabel="Remover foto"
-              >
-                <MaterialIcons name="close" size={18} color="#fff" />
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <Text style={styles.photoHint}>Você pode anexar uma imagem de até 5 MB.</Text>
-          )}
-          <Button
-            title={foto ? "Trocar foto" : "Adicionar foto"}
-            variant="secondary"
-            onPress={() => void selecionarFoto()}
-            disabled={enviando}
-            style={styles.photoButton}
-          />
-        </View>
+        {/*
+          Upload de foto temporariamente oculto no envio da proposta.
+          Mantido comentado para que possa ser reativado futuramente.
+
+          <View style={styles.photoSection}>
+            <Text style={styles.label}>Foto (opcional)</Text>
+            {foto ? (
+              <View style={styles.photoPreviewContainer}>
+                <Image source={{ uri: foto.uri }} style={styles.photoPreview} />
+                <TouchableOpacity
+                  style={styles.removePhotoButton}
+                  onPress={() => setFoto(undefined)}
+                  accessibilityLabel="Remover foto"
+                >
+                  <MaterialIcons name="close" size={18} color="#fff" />
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <Text style={styles.photoHint}>Você pode anexar uma imagem de até 5 MB.</Text>
+            )}
+            <Button
+              title={foto ? "Trocar foto" : "Adicionar foto"}
+              variant="secondary"
+              onPress={() => void selecionarFoto()}
+              disabled={enviando}
+              style={styles.photoButton}
+            />
+          </View>
+        */}
 
         {erroEnvio ? <Text style={styles.submitError}>{erroEnvio}</Text> : null}
         <Button

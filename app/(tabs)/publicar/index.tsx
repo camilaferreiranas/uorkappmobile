@@ -425,6 +425,7 @@ export default function PublicarScreen() {
         style={styles.whiteInput}
       />
 
+      {/* Seção de fotos temporariamente oculta.
       <View style={styles.fieldGroup}>
         <Text style={styles.label}>Fotos (opcional)</Text>
         {fotos.length > 0 ? (
@@ -456,6 +457,7 @@ export default function PublicarScreen() {
           style={styles.photoButton}
         />
       </View>
+      */}
 
       {erroPublicacao ? <Text style={styles.submitError}>{erroPublicacao}</Text> : null}
 

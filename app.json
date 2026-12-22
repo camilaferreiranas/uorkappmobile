@@ -2,9 +2,9 @@
   "expo": {
     "name": "uork",
     "slug": "uork",
-    "version": "1.0.0",
+    "version": "1.0.6",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/uork-app-icon.png",
     "scheme": "uork",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
@@ -13,13 +13,13 @@
     },
     "android": {
       "package": "br.com.uork",
+      "versionCode": 7,
       "googleServicesFile": "./google-services.json",
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundColor": "#0C2F59",
+        "foregroundImage": "./assets/images/uork-app-icon.png",
+        "monochromeImage": "./assets/images/uork-app-icon.png"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false
@@ -31,7 +31,7 @@
     },
     "web": {
       "output": "static",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/uork-app-icon.png"
     },
     "plugins": [
       "expo-router",
@@ -54,12 +54,12 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 200,
+          "image": "./assets/images/uork-app-icon.png",
+          "imageWidth": 220,
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff",
+          "backgroundColor": "#0C2F59",
           "dark": {
-            "backgroundColor": "#000000"
+            "backgroundColor": "#0C2F59"
           }
         }
       ],
