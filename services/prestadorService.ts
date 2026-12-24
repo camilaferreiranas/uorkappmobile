@@ -140,7 +140,7 @@ async function buscarPrestadores(url: string): Promise<Prestador[]> {
 }
 
 export async function buscarPrestadoresProximos(): Promise<Prestador[]> {
-  return (await buscarPaginaPrestadoresProximos(0, 3)).content;
+  return (await buscarPaginaPrestadoresProximos(0, 4)).content;
 }
 
 export async function buscarPaginaPrestadoresProximos(
