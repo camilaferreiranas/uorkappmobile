@@ -30,15 +30,16 @@ import {
 const categories = [
   { id: 1, title: "Eletrônica", icon: "flash" },
   { id: 2, title: "Beleza", icon: "face-woman" },
-  { id: 3, title: "Limpeza", icon: "broom" },
+  { id: 3, title: "Serviços gerais", icon: "toolbox-outline" },
   { id: 4, title: "Pintura", icon: "palette" },
-  { id: 5, title: "Serviços", icon: "wrench" },
-  { id: 6, title: "Instalação", icon: "pipe" },
+  { id: 5, title: "Mecânico", icon: "car-wrench" },
+  { id: 6, title: "Elétrica", icon: "power-plug" },
   { id: 7, title: "Jardinagem", icon: "tree-outline" },
   { id: 8, title: "Reparo", icon: "hammer" },
   { id: 9, title: "Eventos", icon: "calendar-month" },
   { id: 10, title: "Saúde", icon: "heart-pulse" },
   { id: 11, title: "Mobilidade", icon: "car-side" },
+  { id: 12, title: "Aulas e reforço", icon: "book-open-variant" },
 ];
 
 export default function HomeScreen() {
