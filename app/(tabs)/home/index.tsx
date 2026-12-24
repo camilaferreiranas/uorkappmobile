@@ -37,6 +37,8 @@ const categories = [
   { id: 7, title: "Jardinagem", icon: "tree-outline" },
   { id: 8, title: "Reparo", icon: "hammer" },
   { id: 9, title: "Eventos", icon: "calendar-month" },
+  { id: 10, title: "Saúde", icon: "heart-pulse" },
+  { id: 11, title: "Mobilidade", icon: "car-side" },
 ];
 
 export default function HomeScreen() {
