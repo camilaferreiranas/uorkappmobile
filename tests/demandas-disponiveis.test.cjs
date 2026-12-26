@@ -21,6 +21,8 @@ function preparar({ token, resposta, status = 200, falhaJson = false } = {}) {
       if (nome === "./api_url") return { API_URL: "https://api.example.test" };
       if (nome === "./token-storage") return { getToken: async () => token === undefined
         ? { accessToken: "token-de-teste", expiresAt: Date.now() + 60_000 } : token };
+      if (nome === "./locationService") return { sincronizarLocalizacaoParaBusca: async () => false };
+      if (nome === "../utils/content-moderation") return { validarConteudoPublico: () => undefined };
       throw new Error(`Import inesperado: ${nome}`);
     },
     fetch: async (url, options) => {
@@ -48,7 +50,7 @@ test("lista usa endpoint paginado, JWT e sinal de cancelamento", async () => {
   const controller = new AbortController();
   assert.equal(await service.buscarDemandasDisponiveis(1, 20, controller.signal), pagina);
   assert.equal(chamadas.length, 1);
-  assert.equal(chamadas[0].url, "https://api.example.test/demandas/disponiveis?page=1&size=20");
+  assert.equal(chamadas[0].url, "https://api.example.test/demandas/disponiveis?page=1&size=20&ordenacao=RECENTES&usarLocalizacao=false");
   assert.equal(chamadas[0].options.method, "GET");
   assert.equal(chamadas[0].options.headers.Authorization, "Bearer token-de-teste");
   assert.equal(chamadas[0].options.signal, controller.signal);
@@ -85,7 +87,7 @@ test("erro da API prioriza erros de validação e respeita acesso negado", async
 test("propaga demanda indisponível sem tentar endpoint de propostas", async () => {
   const { service, chamadas } = preparar({ status: 404, resposta: { message: "Demanda não disponível" } });
   await assert.rejects(service.buscarDemandaDisponivel(23), /Demanda não disponível/);
-  assert.equal(chamadas[0].url, "https://api.example.test/demandas/disponiveis/23");
+  assert.equal(chamadas[0].url, "https://api.example.test/demandas/disponiveis/23?usarLocalizacao=false");
 });
 
 test("detalhe aceita demanda sem fotos e sem orçamento", async () => {
