@@ -6,21 +6,21 @@ import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet } from 'react
 import { PortfolioGallery } from '@/components/portfolio-gallery';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { useAuth } from '@/contexts/auth-context';
 import {
-  ApiError,
+  ApiRequestError,
   deletePortfolioPhoto,
   getProviderProfile,
   uploadPortfolioPhoto,
   type PerfilPrestador,
   type PortfolioFoto,
 } from '@/services/api';
+import { buscarMeuPerfilPrestador, verificarCadastroPrestador } from '@/services/prestadorService';
 
 export default function PrestadorPerfilScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const prestadorId = Number(id);
-  const { isOwnerOf } = useAuth();
-  const isOwner = Number.isFinite(prestadorId) && isOwnerOf(prestadorId);
+  const [meuPrestadorId, setMeuPrestadorId] = useState<number | null>(null);
+  const isOwner = meuPrestadorId !== null && meuPrestadorId === prestadorId;
 
   const [perfil, setPerfil] = useState<PerfilPrestador | null>(null);
   const [photos, setPhotos] = useState<PortfolioFoto[]>([]);
@@ -45,6 +45,25 @@ export default function PrestadorPerfilScreen() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    let cancelado = false;
+
+    async function identificarDono() {
+      try {
+        if (!(await verificarCadastroPrestador())) return;
+        const meuPerfil = await buscarMeuPerfilPrestador();
+        if (!cancelado) setMeuPrestadorId(meuPerfil.id);
+      } catch {
+        // Sem confirmação de que é o dono, a galeria fica somente para leitura.
+      }
+    }
+
+    void identificarDono();
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+
   const handleAdd = useCallback(async () => {
     setError(null);
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -67,7 +86,7 @@ export default function PrestadorPerfilScreen() {
       setPhotos((prev) => [...prev, nova].sort((a, b) => a.ordem - b.ordem));
     } catch (e) {
       setError(
-        e instanceof ApiError ? e.message : 'Não foi possível enviar a foto.',
+        e instanceof ApiRequestError ? e.message : 'Não foi possível enviar a foto.',
       );
     } finally {
       setUploading(false);
@@ -82,7 +101,7 @@ export default function PrestadorPerfilScreen() {
         setPhotos((prev) => prev.filter((p) => p.id !== foto.id));
       } catch (e) {
         setError(
-          e instanceof ApiError ? e.message : 'Não foi possível remover a foto.',
+          e instanceof ApiRequestError ? e.message : 'Não foi possível remover a foto.',
         );
       }
     },

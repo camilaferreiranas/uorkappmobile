@@ -1,5 +1,6 @@
 # Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
 
+.idea
 # dependencies
 node_modules/
 
@@ -17,6 +18,10 @@ expo-env.d.ts
 *.p12
 *.key
 *.mobileprovision
+.credentials/
+android/keystore.properties
+*.aab
+*.apk
 
 # Metro
 .metro-health-check*
@@ -41,3 +46,6 @@ app-example
 # generated native folders
 /ios
 /android
+
+# Firebase Android configuration downloaded from the Firebase console
+/google-services.json
