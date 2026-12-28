@@ -1,3 +1,5 @@
+import type { ImagePickerAsset } from "expo-image-picker";
+
 import { API_URL } from "./api_url";
 import { getToken } from "./token-storage";
 
@@ -326,4 +328,95 @@ export async function removeUserProfilePhoto(
   }
 
   return (json as ApiResponse<UserProfile>).data;
+}
+
+// ---- Portfólio do prestador ----
+
+export type PortfolioFoto = {
+  id: number;
+  url: string;
+  contentType: string;
+  ordem: number;
+  criadoEm: string;
+};
+
+export type PerfilPrestador = {
+  id: number;
+  nome: string;
+  descricao: string;
+  cidade: string;
+  estado: string;
+  dataCriacao: string;
+  notaMedia: number;
+  totalAvaliacoes: number;
+  percentualConclusao: number;
+  totalGanho: number;
+  telefone: string;
+  email: string;
+  servicos: unknown[];
+  portfolio: PortfolioFoto[];
+};
+
+async function authenticatedRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const storedToken = await getToken();
+  if (!storedToken || storedToken.expiresAt <= Date.now()) {
+    throw new ApiRequestError("Sessão expirada. Entre novamente.", 401);
+  }
+
+  const response = await fetch(`${API_URL}${path}`, {
+    ...init,
+    headers: { Authorization: `Bearer ${storedToken.accessToken}` },
+  });
+  const json = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new ApiRequestError(
+      json?.erros?.[0] ?? json?.message ?? `Erro ${response.status} ao chamar ${path}`,
+      response.status
+    );
+  }
+
+  return json as T;
+}
+
+export async function getProviderProfile(prestadorId: number): Promise<PerfilPrestador> {
+  const json = await authenticatedRequest<ApiResponse<PerfilPrestador>>(
+    `/prestadores/${prestadorId}/perfil`
+  );
+  return json.data;
+}
+
+export async function getPortfolio(prestadorId: number): Promise<PortfolioFoto[]> {
+  const json = await authenticatedRequest<ApiResponse<PortfolioFoto[]>>(
+    `/prestadores/${prestadorId}/portfolio`
+  );
+  return json.data ?? [];
+}
+
+export async function uploadPortfolioPhoto(
+  prestadorId: number,
+  asset: ImagePickerAsset
+): Promise<PortfolioFoto> {
+  const form = new FormData();
+  // React Native FormData aceita { uri, name, type } como parte de arquivo.
+  form.append("file", {
+    uri: asset.uri,
+    name: asset.fileName ?? `portfolio-${Date.now()}.jpg`,
+    type: asset.mimeType ?? "image/jpeg",
+  } as unknown as Blob);
+
+  const json = await authenticatedRequest<ApiResponse<PortfolioFoto>>(
+    `/prestadores/${prestadorId}/portfolio`,
+    { method: "POST", body: form }
+  );
+  return json.data;
+}
+
+export async function deletePortfolioPhoto(
+  prestadorId: number,
+  fotoId: number
+): Promise<void> {
+  await authenticatedRequest<unknown>(`/prestadores/${prestadorId}/portfolio/${fotoId}`, {
+    method: "DELETE",
+  });
 }

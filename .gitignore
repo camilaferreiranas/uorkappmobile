@@ -49,3 +49,7 @@ app-example
 
 # Firebase Android configuration downloaded from the Firebase console
 /google-services.json
+
+
+# Jest
+/coverage/

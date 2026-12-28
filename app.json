@@ -22,7 +22,10 @@
         "monochromeImage": "./assets/images/uork-app-icon.png"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.READ_MEDIA_IMAGES"
+      ]
     },
     "androidNavigationBar": {
       "backgroundColor": "#FFFFFF",
@@ -46,7 +49,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Permita que o Uork acesse suas fotos para escolher uma imagem de perfil.",
+          "photosPermission": "Permita que o Uork acesse suas fotos para escolher imagens de perfil, demandas, propostas e portfólio.",
           "cameraPermission": false,
           "microphonePermission": false
         }

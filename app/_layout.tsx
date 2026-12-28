@@ -49,6 +49,10 @@ export default function RootLayout() {
           <Stack.Screen name="professional-report/index" />
           <Stack.Screen name="professional-profile/index" />
           <Stack.Screen
+            name="prestador/[id]"
+            options={{ headerShown: true, title: "Prestador" }}
+          />
+          <Stack.Screen
             name="modal"
             options={{ presentation: "modal", title: "Modal" }}
           />
