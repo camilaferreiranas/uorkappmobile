@@ -22,9 +22,10 @@ import { PillGroup } from "../../components/ui/pill-group";
 import { Select } from "../../components/ui/select";
 import { ProfessionalColors as Colors } from "../../constants/theme";
 import { useAuth } from "../../contexts/auth-context";
-import { getAddressByCep, type CepResult } from "../../services/api";
+import { getAddressByCep } from "../../services/api";
 import { obterLocalizacaoDetalhadaAtual } from "../../services/locationService";
 import { enviarProposta, type NovaProposta } from "../../services/propostaService";
+import { entradaPareceCep, montarEnderecoDoCep } from "../../utils/endereco-cep";
 import { erroTelefoneBrasileiro } from "../../utils/validar-telefone";
 
 const OUTROS = "Outros";
@@ -81,32 +82,6 @@ function lerServicos(valor?: string): string[] {
   } catch {
     return [];
   }
-}
-
-function entradaPareceCep(valor: string): boolean {
-  return /^[\d.\s-]+$/.test(valor.trim());
-}
-
-function formatarCep(cep: string): string {
-  const digitos = cep.replace(/\D/g, "").slice(0, 8);
-  return digitos.length > 5
-    ? `${digitos.slice(0, 5)}-${digitos.slice(5)}`
-    : digitos;
-}
-
-function montarEnderecoDoCep(endereco: CepResult): string {
-  const cidadeEstado = [endereco.cidade, endereco.estado]
-    .filter(Boolean)
-    .join(" - ");
-
-  return [
-    endereco.rua,
-    endereco.bairro,
-    cidadeEstado,
-    `CEP ${formatarCep(endereco.cep)}`,
-  ]
-    .filter(Boolean)
-    .join(", ");
 }
 
 export default function SendProposalScreen() {
@@ -474,7 +449,7 @@ export default function SendProposalScreen() {
           </View>
         ) : null}
         <Button
-          title={obtendoLocalizacao ? "Obtendo localização..." : "Usar localização atual"}
+          title={obtendoLocalizacao ? "Obtendo localização..." : "Usar localização aproximada"}
           onPress={() => void usarLocalizacaoAtual()}
           loading={obtendoLocalizacao}
           disabled={obtendoLocalizacao || consultandoCep || enviando}

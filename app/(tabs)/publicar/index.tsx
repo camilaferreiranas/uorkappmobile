@@ -1,7 +1,7 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -18,6 +18,7 @@ import { ScreenContainer } from "../../../components/ui/screen-container";
 import { Select } from "../../../components/ui/select";
 import { Colors } from "../../../constants/theme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { getAddressByCep } from "../../../services/api";
 import {
   buscarCategorias,
   type Categoria,
@@ -27,7 +28,8 @@ import {
   type FotoDemandaAsset,
   type UrgenciaDemanda,
 } from "../../../services/demandaService";
-import { obterLocalizacaoDetalhadaAtual } from "../../../services/locationService";
+import { obterLocalizacaoDetalhadaAtual, type Coordenadas } from "../../../services/locationService";
+import { entradaPareceCep, montarEnderecoDoCep } from "../../../utils/endereco-cep";
 
 const urgencias = ["Normal", "Urgente"];
 const urgenciaApi: Record<string, UrgenciaDemanda> = {
@@ -91,8 +93,7 @@ export default function PublicarScreen() {
   const [titulo, setTitulo] = useState("");
   const [descricao, setDescricao] = useState("");
   const [localizacao, setLocalizacao] = useState("");
-  const [latitude, setLatitude] = useState<number>();
-  const [longitude, setLongitude] = useState<number>();
+  const [coordenadas, setCoordenadas] = useState<Coordenadas>();
   const [urgencia, setUrgencia] = useState("Normal");
   const [orcamento, setOrcamento] = useState("");
   const [fotos, setFotos] = useState<FotoDemandaAsset[]>([]);
@@ -100,6 +101,7 @@ export default function PublicarScreen() {
   const [publicando, setPublicando] = useState(false);
   const [erroPublicacao, setErroPublicacao] = useState("");
   const [erros, setErros] = useState<ErrosFormulario>({});
+  const requisicaoLocalizacao = useRef(0);
 
   const carregarCategorias = useCallback(async () => {
     setCarregandoCategorias(true);
@@ -119,7 +121,6 @@ export default function PublicarScreen() {
 
   useEffect(() => {
     void carregarCategorias();
-    void usarLocalizacaoAtual();
   }, [carregarCategorias]);
 
   const nomesCategorias = useMemo(
@@ -136,25 +137,34 @@ export default function PublicarScreen() {
   }
 
   async function usarLocalizacaoAtual() {
+    const requisicao = ++requisicaoLocalizacao.current;
     setObtendoLocalizacao(true);
     setErroPublicacao("");
     try {
       const atual = await obterLocalizacaoDetalhadaAtual();
+      if (requisicao !== requisicaoLocalizacao.current) return;
       if (!atual) {
-        Alert.alert(
-          "Localização não disponível",
-          "Permita o acesso à localização do dispositivo para publicar a demanda."
-        );
+        setErros((errosAtuais) => ({
+          ...errosAtuais,
+          localizacao: "Não foi possível sugerir a região. Informe o CEP ou o endereço do serviço.",
+        }));
         return;
       }
 
       setLocalizacao(atual.descricao);
-      setLatitude(atual.latitude);
-      setLongitude(atual.longitude);
+      setCoordenadas({ latitude: atual.latitude, longitude: atual.longitude });
       setErros((atuais) => ({ ...atuais, localizacao: undefined }));
     } finally {
-      setObtendoLocalizacao(false);
+      if (requisicao === requisicaoLocalizacao.current) setObtendoLocalizacao(false);
     }
+  }
+
+  function alterarLocalizacao(valor: string) {
+    ++requisicaoLocalizacao.current;
+    setObtendoLocalizacao(false);
+    setLocalizacao(valor);
+    setCoordenadas(undefined);
+    setErros((atuais) => ({ ...atuais, localizacao: undefined }));
   }
 
   async function adicionarFotos() {
@@ -242,22 +252,14 @@ export default function PublicarScreen() {
     }
 
     if (!localizacaoSemEspacos) {
-      novosErros.localizacao = "A localização é obrigatória.";
+      novosErros.localizacao = "Informe o CEP ou o endereço do serviço.";
     } else if (localizacaoSemEspacos.length > LOCALIZACAO_MAX_LENGTH) {
       novosErros.localizacao = `A localização deve ter no máximo ${LOCALIZACAO_MAX_LENGTH} caracteres.`;
-    } else if (latitude == null || longitude == null) {
-      novosErros.localizacao = "Autorize e atualize a localização do dispositivo.";
     } else if (
-      latitude != null &&
-      longitude != null &&
-      (!Number.isFinite(latitude) ||
-        latitude < -90 ||
-        latitude > 90 ||
-        !Number.isFinite(longitude) ||
-        longitude < -180 ||
-        longitude > 180)
+      entradaPareceCep(localizacaoSemEspacos) &&
+      localizacaoSemEspacos.replace(/\D/g, "").length !== 8
     ) {
-      novosErros.localizacao = "A localização atual é inválida. Tente capturá-la novamente.";
+      novosErros.localizacao = "Informe os 8 números do CEP ou digite o endereço.";
     }
 
     if (!urgenciaApi[urgencia]) {
@@ -276,9 +278,7 @@ export default function PublicarScreen() {
     setCategoriaId(null);
     setTitulo("");
     setDescricao("");
-    setLocalizacao("");
-    setLatitude(undefined);
-    setLongitude(undefined);
+    alterarLocalizacao("");
     setUrgencia("Normal");
     setOrcamento("");
     setFotos([]);
@@ -286,18 +286,35 @@ export default function PublicarScreen() {
   }
 
   async function enviar() {
+    if (publicando) return;
     setErroPublicacao("");
     if (!validar() || categoriaId == null) return;
 
+    ++requisicaoLocalizacao.current;
+    setObtendoLocalizacao(false);
     setPublicando(true);
     try {
+      let enderecoServico = localizacao.trim();
+      if (entradaPareceCep(enderecoServico)) {
+        try {
+          enderecoServico = montarEnderecoDoCep(
+            await getAddressByCep(enderecoServico.replace(/\D/g, ""))
+          );
+        } catch (error) {
+          const detalhe = error instanceof Error ? error.message : "Não foi possível consultar o CEP.";
+          setErros((atuais) => ({
+            ...atuais,
+            localizacao: `${detalhe} Confira o CEP ou informe o endereço completo.`,
+          }));
+          return;
+        }
+      }
       await publicarDemanda({
         categoriaId,
         titulo: titulo.trim(),
         descricao: descricao.trim(),
-        localizacao: localizacao.trim(),
-        latitude,
-        longitude,
+        localizacao: enderecoServico,
+        ...coordenadas,
         urgencia: urgenciaApi[urgencia] ?? "NORMAL",
         orcamento: numeroDoOrcamento(orcamento),
         fotos,
@@ -382,19 +399,25 @@ export default function PublicarScreen() {
 
       <View style={styles.fieldGroup}>
         <Input
-          label="Localização"
+          label="CEP ou endereço do serviço"
           value={localizacao}
-          editable={false}
-          placeholder="Localização obtida pelo dispositivo"
+          editable={!publicando}
+          onChangeText={alterarLocalizacao}
+          placeholder="Ex.: 41950-320 ou Rua, número e bairro"
           maxLength={LOCALIZACAO_MAX_LENGTH}
           error={erros.localizacao}
           style={styles.whiteInput}
         />
+        <Text style={styles.locationHint}>
+          {coordenadas
+            ? "Região sugerida pelo aparelho. Confira e complete o endereço, se necessário."
+            : "Digite o endereço ou os 8 números do CEP. Não é obrigatório ativar a localização."}
+        </Text>
         <Button
-          title={obtendoLocalizacao ? "Obtendo localização..." : "Atualizar localização"}
+          title={obtendoLocalizacao ? "Obtendo localização..." : "Usar localização aproximada"}
           onPress={() => void usarLocalizacaoAtual()}
           loading={obtendoLocalizacao}
-          disabled={obtendoLocalizacao}
+          disabled={obtendoLocalizacao || publicando}
           style={styles.gpsButton}
           textStyle={styles.gpsButtonText}
         />
@@ -538,7 +561,6 @@ const styles = StyleSheet.create({
     marginTop: 7,
   },
   gpsButton: {
-    marginTop: -8,
     alignSelf: "flex-start",
     minWidth: 210,
     paddingVertical: 12,
@@ -548,6 +570,13 @@ const styles = StyleSheet.create({
   },
   gpsButtonText: {
     fontSize: 14,
+  },
+  locationHint: {
+    marginTop: -8,
+    marginBottom: 12,
+    color: Colors.textSecondary,
+    fontSize: 13,
+    lineHeight: 18,
   },
   photosRow: {
     flexDirection: "row",
