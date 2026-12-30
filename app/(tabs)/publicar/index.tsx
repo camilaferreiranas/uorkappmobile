@@ -1,7 +1,7 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -28,7 +28,6 @@ import {
   type FotoDemandaAsset,
   type UrgenciaDemanda,
 } from "../../../services/demandaService";
-import { obterLocalizacaoDetalhadaAtual, type Coordenadas } from "../../../services/locationService";
 import { entradaPareceCep, montarEnderecoDoCep } from "../../../utils/endereco-cep";
 
 const urgencias = ["Normal", "Urgente"];
@@ -93,15 +92,12 @@ export default function PublicarScreen() {
   const [titulo, setTitulo] = useState("");
   const [descricao, setDescricao] = useState("");
   const [localizacao, setLocalizacao] = useState("");
-  const [coordenadas, setCoordenadas] = useState<Coordenadas>();
   const [urgencia, setUrgencia] = useState("Normal");
   const [orcamento, setOrcamento] = useState("");
   const [fotos, setFotos] = useState<FotoDemandaAsset[]>([]);
-  const [obtendoLocalizacao, setObtendoLocalizacao] = useState(false);
   const [publicando, setPublicando] = useState(false);
   const [erroPublicacao, setErroPublicacao] = useState("");
   const [erros, setErros] = useState<ErrosFormulario>({});
-  const requisicaoLocalizacao = useRef(0);
 
   const carregarCategorias = useCallback(async () => {
     setCarregandoCategorias(true);
@@ -136,34 +132,8 @@ export default function PublicarScreen() {
     setErros((atuais) => ({ ...atuais, categoria: undefined }));
   }
 
-  async function usarLocalizacaoAtual() {
-    const requisicao = ++requisicaoLocalizacao.current;
-    setObtendoLocalizacao(true);
-    setErroPublicacao("");
-    try {
-      const atual = await obterLocalizacaoDetalhadaAtual();
-      if (requisicao !== requisicaoLocalizacao.current) return;
-      if (!atual) {
-        setErros((errosAtuais) => ({
-          ...errosAtuais,
-          localizacao: "Não foi possível sugerir a região. Informe o CEP ou o endereço do serviço.",
-        }));
-        return;
-      }
-
-      setLocalizacao(atual.descricao);
-      setCoordenadas({ latitude: atual.latitude, longitude: atual.longitude });
-      setErros((atuais) => ({ ...atuais, localizacao: undefined }));
-    } finally {
-      if (requisicao === requisicaoLocalizacao.current) setObtendoLocalizacao(false);
-    }
-  }
-
   function alterarLocalizacao(valor: string) {
-    ++requisicaoLocalizacao.current;
-    setObtendoLocalizacao(false);
     setLocalizacao(valor);
-    setCoordenadas(undefined);
     setErros((atuais) => ({ ...atuais, localizacao: undefined }));
   }
 
@@ -290,8 +260,6 @@ export default function PublicarScreen() {
     setErroPublicacao("");
     if (!validar() || categoriaId == null) return;
 
-    ++requisicaoLocalizacao.current;
-    setObtendoLocalizacao(false);
     setPublicando(true);
     try {
       let enderecoServico = localizacao.trim();
@@ -314,7 +282,6 @@ export default function PublicarScreen() {
         titulo: titulo.trim(),
         descricao: descricao.trim(),
         localizacao: enderecoServico,
-        ...coordenadas,
         urgencia: urgenciaApi[urgencia] ?? "NORMAL",
         orcamento: numeroDoOrcamento(orcamento),
         fotos,
@@ -403,24 +370,14 @@ export default function PublicarScreen() {
           value={localizacao}
           editable={!publicando}
           onChangeText={alterarLocalizacao}
-          placeholder="Ex.: 41950-320 ou Rua, número e bairro"
+          placeholder="Ex.: Rua das Flores, 123, apto. 202"
           maxLength={LOCALIZACAO_MAX_LENGTH}
           error={erros.localizacao}
           style={styles.whiteInput}
         />
         <Text style={styles.locationHint}>
-          {coordenadas
-            ? "Região sugerida pelo aparelho. Confira e complete o endereço, se necessário."
-            : "Digite o endereço ou os 8 números do CEP. Não é obrigatório ativar a localização."}
+          Informe a rua, o número e o bairro, com complemento se houver, ou digite os 8 números do CEP.
         </Text>
-        <Button
-          title={obtendoLocalizacao ? "Obtendo localização..." : "Usar localização aproximada"}
-          onPress={() => void usarLocalizacaoAtual()}
-          loading={obtendoLocalizacao}
-          disabled={obtendoLocalizacao || publicando}
-          style={styles.gpsButton}
-          textStyle={styles.gpsButtonText}
-        />
       </View>
 
       <PillGroup
@@ -560,20 +517,8 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     marginTop: 7,
   },
-  gpsButton: {
-    alignSelf: "flex-start",
-    minWidth: 210,
-    paddingVertical: 12,
-    paddingHorizontal: 18,
-    borderRadius: 16,
-    width: "auto",
-  },
-  gpsButtonText: {
-    fontSize: 14,
-  },
   locationHint: {
     marginTop: -8,
-    marginBottom: 12,
     color: Colors.textSecondary,
     fontSize: 13,
     lineHeight: 18,

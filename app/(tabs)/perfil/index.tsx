@@ -1,5 +1,6 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { type Href, useRouter } from "expo-router";
+import { useState } from "react";
 import {
   Alert,
   SafeAreaView,
@@ -11,6 +12,7 @@ import {
 } from "react-native";
 import { Colors } from "../../../constants/theme";
 import { ProfileAvatar } from "../../../components/ui/profile-avatar";
+import { DeleteAccountModal } from "../../../components/ui/delete-account-modal";
 import { useAuth } from "../../../contexts/auth-context";
 import { getInitials } from "../../../utils/get-initials";
 
@@ -24,13 +26,20 @@ const menuItems = [
   // { icon: "payment", label: "Formas de pagamento" },
   { icon: "help-outline", label: "Ajuda e suporte" },
   { icon: "logout", label: "Sair da conta" },
+  { icon: "delete-outline", label: "Excluir minha conta" },
 ];
 
 export default function PerfilScreen() {
   const router = useRouter();
   const { user, logout, autorizarLocalizacao } = useAuth();
+  const [exclusaoAberta, setExclusaoAberta] = useState(false);
 
   async function handleMenuPress(label: string) {
+    if (label === "Excluir minha conta") {
+      setExclusaoAberta(true);
+      return;
+    }
+
     if (label === "Solicitações publicadas") {
       router.push("/my-demands" as Href);
       return;
@@ -112,30 +121,43 @@ export default function PerfilScreen() {
         </View>
 
         <View style={styles.menuCard}>
-          {menuItems.map((item, index) => (
+          {menuItems.map((item, index) => {
+            const destructive = item.label === "Sair da conta" || item.label === "Excluir minha conta";
+            return (
             <TouchableOpacity
               key={item.label}
               style={[styles.menuItem, index < menuItems.length - 1 && styles.menuItemBorder]}
               onPress={() => handleMenuPress(item.label)}
               activeOpacity={0.7}
+              accessibilityRole="button"
             >
               <View style={styles.menuIconWrapper}>
                 <MaterialIcons
                   name={item.icon as any}
                   size={20}
-                  color={item.label === "Sair da conta" ? Colors.error : Colors.primary}
+                  color={destructive ? Colors.error : Colors.primary}
                 />
               </View>
-              <Text style={[styles.menuLabel, item.label === "Sair da conta" && styles.menuLabelDanger]}>
+              <Text style={[styles.menuLabel, destructive && styles.menuLabelDanger]}>
                 {item.label}
               </Text>
               {item.label !== "Sair da conta" && (
                 <MaterialIcons name="chevron-right" size={20} color={Colors.textSecondary} />
               )}
             </TouchableOpacity>
-          ))}
+            );
+          })}
         </View>
       </ScrollView>
+      <DeleteAccountModal
+        visible={exclusaoAberta}
+        escopo="CLIENTE"
+        onClose={() => setExclusaoAberta(false)}
+        onDeleted={() => {
+          setExclusaoAberta(false);
+          void logout({ localOnly: true }).then(() => router.replace("/login"));
+        }}
+      />
     </SafeAreaView>
   );
 }

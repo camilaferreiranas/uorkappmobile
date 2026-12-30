@@ -69,7 +69,7 @@ export type StatusCandidatura =
 export interface CandidaturaDemanda {
   id: number;
   demandaId: number;
-  prestadorId: number;
+  prestadorId: number | null;
   nomePrestador: string;
   fotoPerfilUrl: string | null;
   mensagem: string;

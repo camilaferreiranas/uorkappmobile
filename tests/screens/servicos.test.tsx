@@ -59,7 +59,7 @@ beforeEach(() => {
 });
 
 describe('Publicar demanda', () => {
-  const campoEndereco = /^Ex\.: 41950-320/;
+  const campoEndereco = 'Ex.: Rua das Flores, 123, apto. 202';
   const enderecoManual = 'Rua A, 10, Rio Vermelho, Salvador - BA';
   const montar = async () => {
     render(<PublicarScreen />);
@@ -76,7 +76,6 @@ describe('Publicar demanda', () => {
 
   beforeEach(() => {
     jest.mocked(buscarCategorias).mockResolvedValue([{ id: 3, nome: 'Elétrica' }]);
-    jest.mocked(obterLocalizacaoDetalhadaAtual).mockResolvedValue({ latitude: -12.9, longitude: -38.5, descricao: 'Salvador' });
     jest.mocked(publicarDemanda).mockResolvedValue({ id: 1 } as never);
   });
 
@@ -123,14 +122,11 @@ describe('Publicar demanda', () => {
     expect(publicarDemanda).toHaveBeenCalledWith(expect.objectContaining({ localizacao: enderecoManual }));
   });
 
-  it('descarta as coordenadas quando o usuário troca a região sugerida por outro endereço', async () => {
+  it('mostra o campo de CEP ou endereço sem oferecer a localização do aparelho', async () => {
     await montar();
-    await preencher();
-    await tocar('Usar localização aproximada');
-    expect(screen.getByDisplayValue('Salvador')).toBeTruthy();
-    digitar(campoEndereco, enderecoManual);
-    await tocar('Publicar demanda');
-    expect(jest.mocked(publicarDemanda).mock.calls[0][0]).not.toHaveProperty('latitude');
+    expect(screen.getByPlaceholderText(campoEndereco)).toBeTruthy();
+    expect(screen.queryByText('Usar localização aproximada')).toBeNull();
+    expect(obterLocalizacaoDetalhadaAtual).not.toHaveBeenCalled();
   });
 
   // Defeito conhecido: "1.500" é enviado como 1,5 em vez de 1500.
@@ -151,11 +147,8 @@ describe('Publicar demanda', () => {
     expect(publicarDemanda).not.toHaveBeenCalled();
   });
 
-  it('pede um endereço quando a sugestão opcional falha e recusa orçamento zero', async () => {
-    jest.mocked(obterLocalizacaoDetalhadaAtual).mockResolvedValue(null);
+  it('recusa CEP ou endereço vazio e orçamento zero', async () => {
     await montar();
-    await tocar('Usar localização aproximada');
-    expect(screen.getByText(/Não foi possível sugerir a região/)).toBeTruthy();
     await preencher('0', '');
     await tocar('Publicar demanda');
     expect(screen.getByText('Informe o CEP ou o endereço do serviço.')).toBeTruthy();
@@ -182,7 +175,7 @@ describe('Publicar demanda', () => {
 });
 
 describe('Enviar proposta', () => {
-  const ENDERECO = /^Ex\.: 41950-320/;
+  const ENDERECO = 'Ex.: Rua das Flores, 123, apto. 202';
   beforeEach(() => {
     mockParams = {
       prestadorId: '7', professional: 'João', service: 'Pintura', serviceOptions: '["Pintura","Reboco"]',
@@ -207,6 +200,16 @@ describe('Enviar proposta', () => {
     await tocar('Enviar proposta');
     expect(enviarProposta).toHaveBeenCalledWith(enviada);
     expect(screen.getByText('Proposta enviada!')).toBeTruthy();
+  });
+
+  it('envia pelo endereço digitado sem oferecer a localização do aparelho', async () => {
+    render(<SendProposalScreen />);
+    expect(screen.queryByText('Usar localização aproximada')).toBeNull();
+    digitar(ENDERECO, 'Rua B, 20, Salvador - BA');
+    await tocar('Enviar proposta');
+    expect(enviarProposta).toHaveBeenCalledWith({ ...enviada, localizacao: 'Rua B, 20, Salvador - BA' });
+    expect(getAddressByCep).not.toHaveBeenCalled();
+    expect(obterLocalizacaoDetalhadaAtual).not.toHaveBeenCalled();
   });
 
   it('envia um serviço personalizado', async () => {

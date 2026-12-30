@@ -71,9 +71,10 @@ function CandidatoCard({
         style={styles.profileArea}
         onPress={onAbrirPerfil}
         activeOpacity={0.82}
-        accessibilityRole="button"
-        accessibilityLabel={`Abrir perfil de ${candidato.nomePrestador}`}
-        accessibilityHint="Exibe as informações e avaliações do prestador"
+        disabled={candidato.prestadorId == null}
+        accessibilityRole={candidato.prestadorId == null ? undefined : "button"}
+        accessibilityLabel={candidato.prestadorId == null ? candidato.nomePrestador : `Abrir perfil de ${candidato.nomePrestador}`}
+        accessibilityHint={candidato.prestadorId == null ? undefined : "Exibe as informações e avaliações do prestador"}
       >
         <View style={styles.cardHeader}>
           <ProfileAvatar
@@ -107,7 +108,7 @@ function CandidatoCard({
         <Text style={styles.message}>{candidato.mensagem}</Text>
       </TouchableOpacity>
 
-      {podeSelecionar && candidato.status === "PENDENTE" ? (
+      {podeSelecionar && candidato.prestadorId != null && candidato.status === "PENDENTE" ? (
         <TouchableOpacity
           style={[styles.selectButton, processando && styles.disabled]}
           onPress={onSelecionar}
@@ -277,7 +278,7 @@ export default function DemandCandidatesScreen() {
               abrindoWhatsApp={abrindoWhatsAppId === item.id}
               onSelecionar={() => confirmarSelecao(item)}
               onConversar={() => void conversarNoWhatsApp(item)}
-              onAbrirPerfil={() => router.push({
+              onAbrirPerfil={() => item.prestadorId != null && router.push({
                 pathname: "/profile",
                 params: { id: String(item.prestadorId), modo: "candidatura" },
               })}

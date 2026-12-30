@@ -125,7 +125,7 @@ export interface ResumoPrestador {
 
 export interface HistoricoCliente {
   propostaId: number;
-  prestadorId: number;
+  prestadorId: number | null;
   titulo: string;
   descricao: string;
   localizacao: string | null;

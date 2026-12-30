@@ -148,6 +148,7 @@ export default function ClientHistoryScreen() {
   }
 
   function avaliarPrestador(item: HistoricoCliente) {
+    if (item.prestadorId == null) return;
     router.push({
       pathname: "/review",
       params: {
@@ -159,6 +160,7 @@ export default function ClientHistoryScreen() {
   }
 
   function contratarNovamente(item: HistoricoCliente) {
+    if (item.prestadorId == null) return;
     router.push({
       pathname: "/send-proposal",
       params: {
@@ -303,6 +305,7 @@ export default function ClientHistoryScreen() {
                       <Text style={styles.cardTitle}>{item.titulo}</Text>
                       <TouchableOpacity
                         style={styles.providerRow}
+                        disabled={item.prestadorId == null}
                         onPress={() =>
                           router.push({
                             pathname: "/profile",
@@ -312,12 +315,12 @@ export default function ClientHistoryScreen() {
                             },
                           })
                         }
-                        accessibilityRole="button"
-                        accessibilityLabel={`Abrir perfil de ${item.nomePrestador}`}
+                        accessibilityRole={item.prestadorId == null ? undefined : "button"}
+                        accessibilityLabel={item.prestadorId == null ? item.nomePrestador : `Abrir perfil de ${item.nomePrestador}`}
                       >
                         <MaterialIcons name="person-outline" size={17} color={Colors.textSecondary} />
                         <Text style={styles.providerText}>{item.nomePrestador}</Text>
-                        <MaterialIcons name="chevron-right" size={17} color={Colors.textSecondary} />
+                        {item.prestadorId != null && <MaterialIcons name="chevron-right" size={17} color={Colors.textSecondary} />}
                       </TouchableOpacity>
                     </View>
                     <View style={[styles.statusBadge, { backgroundColor: status.background }]}>
@@ -396,7 +399,7 @@ export default function ClientHistoryScreen() {
                     </View>
                   ) : null}
 
-                  {podeContratarNovamente(item.status) ? (
+                  {item.prestadorId != null && podeContratarNovamente(item.status) ? (
                     <View style={styles.actionsRow}>
                       {item.status === "FINALIZADA" && item.notaPrestador == null ? (
                         <TouchableOpacity

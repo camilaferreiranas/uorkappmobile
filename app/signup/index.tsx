@@ -13,7 +13,7 @@ import { useAuth } from "../../contexts/auth-context";
 import { createUser } from "../../services/userService";
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const TERMS_OF_SERVICE_URL = "https://uorkweb.vercel.app/";
+const PRIVACY_POLICY_URL = "https://appuorkweb.vercel.app/";
 
 export default function SignupScreen() {
   const router = useRouter();
@@ -114,11 +114,11 @@ export default function SignupScreen() {
     }
   };
 
-  const handleOpenTerms = async () => {
+  const handleOpenPrivacyPolicy = async () => {
     try {
-      await Linking.openURL(TERMS_OF_SERVICE_URL);
+      await Linking.openURL(PRIVACY_POLICY_URL);
     } catch {
-      setSubmitError("Não foi possível abrir os Termos de Serviço.");
+      setSubmitError("Não foi possível abrir a Política de Privacidade.");
     }
   };
 
@@ -164,14 +164,14 @@ export default function SignupScreen() {
             </View>
           </TouchableOpacity>
           <Text style={styles.termsText}>
-            Li e aceito os{" "}
+            Li e aceito os Termos de Serviço. Consulte a{" "}
             <Text
               style={styles.termsTextStrong}
-              onPress={handleOpenTerms}
+              onPress={handleOpenPrivacyPolicy}
               accessibilityRole="link"
-              accessibilityLabel="Abrir Termos de Serviço"
+              accessibilityLabel="Abrir Política de Privacidade"
             >
-              Termos de Serviço
+              Política de Privacidade
             </Text>
             .
           </Text>
