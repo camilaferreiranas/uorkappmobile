@@ -5,6 +5,7 @@ import {
   Text,
   TextInput,
   TextInputProps,
+  TextStyle,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -16,6 +17,8 @@ interface InputProps extends TextInputProps {
   focusColor?: string;
   /** Mostra o ícone de olho para exibir ou ocultar a senha. */
   passwordToggle?: boolean;
+  /** Estilo extra aplicado ao rótulo (label). */
+  labelStyle?: TextStyle;
 }
 
 export function Input({
@@ -26,6 +29,7 @@ export function Input({
   onFocus,
   onBlur,
   passwordToggle = false,
+  labelStyle,
   secureTextEntry,
   ...props
 }: InputProps) {
@@ -34,7 +38,7 @@ export function Input({
 
   return (
     <View style={styles.container}>
-      {label && <Text style={styles.label}>{label}</Text>}
+      {label && <Text style={[styles.label, labelStyle]}>{label}</Text>}
       <View>
         <TextInput
           style={[

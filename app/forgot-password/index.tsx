@@ -1,12 +1,11 @@
+import { MaterialIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { StyleSheet, Text, TouchableOpacity } from "react-native";
-import { AuthHeader } from "../../components/ui/auth-header";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Button } from "../../components/ui/button";
-import { Card } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
 import { ScreenContainer } from "../../components/ui/screen-container";
-import { Colors } from "../../constants/theme";
+import { Colors, Radius } from "../../constants/theme";
 import { solicitarRedefinicaoSenha } from "../../services/senhaService";
 
 /** O servidor ignora pedidos repetidos para a mesma conta em menos de 1 minuto. */
@@ -38,6 +37,14 @@ export default function ForgotPasswordScreen() {
   const emailNormalizado = email.trim();
   const emailError = validarEmail(emailNormalizado);
 
+  function voltar() {
+    if (router.canGoBack?.()) {
+      router.back();
+    } else {
+      router.dismissTo("/login");
+    }
+  }
+
   async function handleSubmit() {
     if (submitting) return;
     setShowErrors(true);
@@ -59,94 +66,155 @@ export default function ForgotPasswordScreen() {
   }
 
   return (
-    <ScreenContainer>
-      <AuthHeader
-        title={sent ? "Verifique seu e-mail" : "Esqueceu sua senha?"}
-        subtitle={
-          sent
-            ? `Se houver uma conta com ${emailNormalizado}, você receberá as instruções para criar uma nova senha.`
-            : "Digite o e-mail da sua conta e enviaremos as instruções para criar uma nova senha."
-        }
-      />
+    <ScreenContainer
+      backgroundColor={Colors.white}
+      contentContainerStyle={styles.content}
+    >
+      <TouchableOpacity
+        style={styles.backButton}
+        onPress={voltar}
+        activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityLabel="Voltar"
+      >
+        <MaterialIcons name="chevron-left" size={26} color={Colors.primary} />
+      </TouchableOpacity>
 
-      <Card>
-        {sent ? (
-          <>
-            <Text style={styles.hintTitle}>Não recebeu o e-mail?</Text>
-            <Text style={styles.hint}>
-              Ele pode levar alguns minutos. Confira também a caixa de spam.
+      <View style={styles.iconCircle}>
+        <MaterialIcons
+          name={sent ? "mail-outline" : "lock-outline"}
+          size={30}
+          color={Colors.primary}
+        />
+      </View>
+
+      <Text style={styles.title}>
+        {sent ? "Verifique seu e-mail" : "Esqueceu a senha?"}
+      </Text>
+      <Text style={styles.subtitle}>
+        {sent
+          ? `Se houver uma conta com ${emailNormalizado}, você receberá as instruções para criar uma nova senha.`
+          : "Informe seu e-mail. Enviaremos um link para você criar uma nova."}
+      </Text>
+
+      {sent ? (
+        <>
+          <Text style={styles.hintTitle}>Não recebeu o e-mail?</Text>
+          <Text style={styles.hint}>
+            Ele pode levar alguns minutos. Confira também a caixa de spam.
+          </Text>
+
+          {submitError ? (
+            <Text style={styles.errorText} accessibilityRole="alert">
+              {submitError}
             </Text>
+          ) : null}
 
-            {submitError ? (
-              <Text style={styles.errorText} accessibilityRole="alert">
-                {submitError}
-              </Text>
-            ) : null}
+          {resendIn > 0 ? (
+            <Text style={styles.countdown}>Reenviar e-mail em {resendIn}s</Text>
+          ) : (
+            <Button title="Reenviar e-mail" onPress={handleSubmit} loading={submitting} />
+          )}
+          <Button
+            title="Usar outro e-mail"
+            variant="secondary"
+            onPress={() => {
+              setSubmitError("");
+              setSent(false);
+            }}
+            disabled={submitting}
+            style={styles.secondaryButton}
+          />
+        </>
+      ) : (
+        <>
+          <Input
+            label="E-mail"
+            labelStyle={styles.inputLabel}
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            autoComplete="email"
+            autoCorrect={false}
+            keyboardType="email-address"
+            placeholder="voce@email.com"
+            error={showErrors ? emailError : ""}
+            textContentType="emailAddress"
+            returnKeyType="send"
+            onSubmitEditing={handleSubmit}
+            editable={!submitting}
+            style={styles.input}
+          />
 
-            {resendIn > 0 ? (
-              <Text style={styles.countdown}>Reenviar e-mail em {resendIn}s</Text>
-            ) : (
-              <Button title="Reenviar e-mail" onPress={handleSubmit} loading={submitting} />
-            )}
-            <Button
-              title="Usar outro e-mail"
-              variant="secondary"
-              onPress={() => {
-                setSubmitError("");
-                setSent(false);
-              }}
-              disabled={submitting}
-              style={styles.secondaryButton}
-            />
-          </>
-        ) : (
-          <>
-            <Input
-              label="E-mail"
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              autoComplete="email"
-              autoCorrect={false}
-              keyboardType="email-address"
-              placeholder="email@teste.com"
-              error={showErrors ? emailError : ""}
-              textContentType="emailAddress"
-              returnKeyType="send"
-              onSubmitEditing={handleSubmit}
-              editable={!submitting}
-            />
+          {submitError ? (
+            <Text style={styles.errorText} accessibilityRole="alert">
+              {submitError}
+            </Text>
+          ) : null}
 
-            {submitError ? (
-              <Text style={styles.errorText} accessibilityRole="alert">
-                {submitError}
-              </Text>
-            ) : null}
-
-            <Button
-              title="Continuar"
-              onPress={handleSubmit}
-              loading={submitting}
-              style={styles.submitButton}
-            />
-          </>
-        )}
-
-        <TouchableOpacity
-          onPress={() => router.dismissTo("/login")}
-          style={styles.link}
-          accessibilityRole="link"
-        >
-          <Text style={styles.linkText}>Voltar ao login</Text>
-        </TouchableOpacity>
-      </Card>
+          <Button
+            title="Enviar link"
+            onPress={handleSubmit}
+            loading={submitting}
+            style={styles.submitButton}
+          />
+        </>
+      )}
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  submitButton: {
+  content: {
+    paddingTop: 8,
+    paddingHorizontal: 24,
+  },
+  backButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: Colors.primaryLight,
+    alignItems: "center",
+    justifyContent: "center",
     marginTop: 8,
+  },
+  iconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: Colors.primaryLight,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 24,
+  },
+  title: {
+    color: Colors.navy,
+    fontSize: 34,
+    fontWeight: "700",
+    lineHeight: 40,
+    marginTop: 24,
+  },
+  subtitle: {
+    color: Colors.textSecondary,
+    fontSize: 17,
+    lineHeight: 24,
+    marginTop: 12,
+    marginBottom: 24,
+  },
+  inputLabel: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: Colors.ink,
+  },
+  input: {
+    borderRadius: 16,
+    minHeight: 54,
+    paddingVertical: 16,
+  },
+  submitButton: {
+    borderRadius: Radius.pill,
+    paddingVertical: 18,
+    minHeight: 56,
   },
   secondaryButton: {
     marginTop: 12,
@@ -174,15 +242,5 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginBottom: 8,
     textAlign: "center",
-  },
-  link: {
-    marginTop: 8,
-    minHeight: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  linkText: {
-    color: Colors.primary,
-    fontWeight: "700",
   },
 });

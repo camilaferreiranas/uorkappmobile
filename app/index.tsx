@@ -1,14 +1,58 @@
+import { MaterialIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
-import {
-    Animated,
-    StyleSheet,
-    Text,
-} from "react-native";
+import { Animated, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { UorkLogo } from "../components/ui/uork-logo";
 import { Colors } from "../constants/theme";
-import { Button } from "../components/ui/button";
 import { useAuth } from "../contexts/auth-context";
+
+interface CardProps {
+  variant: "primary" | "sky";
+  icon: React.ComponentProps<typeof MaterialIcons>["name"];
+  title: string;
+  description: string;
+  onPress: () => void;
+}
+
+function ChoiceCard({ variant, icon, title, description, onPress }: CardProps) {
+  const isPrimary = variant === "primary";
+
+  return (
+    <TouchableOpacity
+      style={[styles.card, isPrimary ? styles.cardPrimary : styles.cardSky]}
+      onPress={onPress}
+      activeOpacity={0.85}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${description}`}
+    >
+      <View style={styles.cardIconCircle}>
+        <MaterialIcons
+          name={icon}
+          size={26}
+          color={isPrimary ? Colors.primary : Colors.navy}
+        />
+      </View>
+      <View style={styles.cardTexto}>
+        <Text
+          style={[styles.cardTitulo, !isPrimary && styles.cardTituloSky]}
+        >
+          {title}
+        </Text>
+        <Text
+          style={[styles.cardDescricao, !isPrimary && styles.cardDescricaoSky]}
+        >
+          {description}
+        </Text>
+      </View>
+      <MaterialIcons
+        name="chevron-right"
+        size={26}
+        color={isPrimary ? Colors.white : Colors.navy}
+      />
+    </TouchableOpacity>
+  );
+}
 
 export default function SplashScreen() {
   const router = useRouter();
@@ -31,36 +75,53 @@ export default function SplashScreen() {
   }, [loading, router, user]);
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
       <Animated.View style={[styles.content, { opacity: fadeAnim }]}>
-        <Text style={styles.brand}>Uork</Text>
-        <Text style={styles.subtitle}>
-          Conecte seu intelecto a uma geração de ideias
+        <View style={styles.logoRow}>
+          <UorkLogo size={38} />
+          <Text style={styles.wordmark}>uork</Text>
+        </View>
+
+        <Text style={styles.title}>
+          Quem precisa encontra.{"\n"}Quem faz conquista.
         </Text>
+
+        <Text style={styles.subtitle}>
+          Profissionais de Salvador para resolver o que você precisa, perto de
+          casa.
+        </Text>
+
+        <View style={styles.cards}>
+          <ChoiceCard
+            variant="primary"
+            icon="search"
+            title="Preciso de um serviço"
+            description="Encontre alguém por perto"
+            onPress={() =>
+              router.push({ pathname: "/signup", params: { escolha: "contratar" } })
+            }
+          />
+          <ChoiceCard
+            variant="sky"
+            icon="work"
+            title="Quero oferecer serviços"
+            description="Receba pedidos de clientes"
+            onPress={() =>
+              router.push({ pathname: "/signup", params: { escolha: "trabalhar" } })
+            }
+          />
+        </View>
       </Animated.View>
 
       {!loading && !user ? (
-        <Animated.View
-          style={[
-            styles.actions,
-            { opacity: fadeAnim, paddingBottom: Math.max(insets.bottom + 24, 56) },
-          ]}
+        <TouchableOpacity
+          style={[styles.loginLink, { paddingBottom: Math.max(insets.bottom + 16, 32) }]}
+          onPress={() => router.replace("/login")}
+          activeOpacity={0.7}
+          accessibilityRole="link"
         >
-          <Button
-            title="Criar conta"
-            variant="primary"
-            onPress={() => router.replace("/signup")}
-            style={styles.primaryButton}
-            textStyle={styles.primaryButtonText}
-          />
-          <Button
-            title="Já tenho conta"
-            variant="ghost"
-            onPress={() => router.replace("/login")}
-            style={styles.secondaryButton}
-            textStyle={styles.secondaryButtonText}
-          />
-        </Animated.View>
+          <Text style={styles.loginLinkText}>Já tenho conta</Text>
+        </TouchableOpacity>
       ) : null}
     </SafeAreaView>
   );
@@ -69,46 +130,90 @@ export default function SplashScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.primary,
-    justifyContent: "space-between",
+    backgroundColor: Colors.white,
     paddingHorizontal: 24,
   },
   content: {
     flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingTop: 60,
+    paddingTop: 16,
   },
-  brand: {
-    color: Colors.white,
-    fontSize: 56,
-    fontWeight: "900",
-    letterSpacing: 2,
+  logoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  wordmark: {
+    color: Colors.navy,
+    fontSize: 34,
+    fontWeight: "600",
+    letterSpacing: -0.5,
+  },
+  title: {
+    marginTop: 56,
+    color: Colors.navy,
+    fontSize: 38,
+    lineHeight: 46,
+    fontWeight: "700",
   },
   subtitle: {
-    marginTop: 16,
-    color: "rgba(255, 255, 255, 0.9)",
-    fontSize: 16,
-    lineHeight: 24,
-    textAlign: "center",
-    maxWidth: 280,
+    marginTop: 20,
+    color: Colors.textSecondary,
+    fontSize: 19,
+    lineHeight: 28,
   },
-  actions: {
-    gap: 12,
+  cards: {
+    marginTop: 40,
+    gap: 16,
   },
-  primaryButton: {
+  card: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+    borderRadius: 24,
+    paddingVertical: 20,
+    paddingHorizontal: 20,
+  },
+  cardPrimary: {
+    backgroundColor: Colors.primary,
+  },
+  cardSky: {
+    backgroundColor: Colors.sky,
+  },
+  cardIconCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     backgroundColor: Colors.white,
-    borderRadius: 999,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  primaryButtonText: {
-    color: Colors.primary,
+  cardTexto: {
+    flex: 1,
   },
-  secondaryButton: {
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.92)",
-    borderRadius: 999,
-  },
-  secondaryButtonText: {
+  cardTitulo: {
     color: Colors.white,
+    fontSize: 20,
+    fontWeight: "700",
+  },
+  cardTituloSky: {
+    color: Colors.navy,
+  },
+  cardDescricao: {
+    color: Colors.white,
+    fontSize: 16,
+    marginTop: 4,
+  },
+  cardDescricaoSky: {
+    color: Colors.navy,
+  },
+  loginLink: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingTop: 16,
+  },
+  loginLinkText: {
+    color: Colors.primary,
+    fontSize: 18,
+    fontWeight: "700",
   },
 });

@@ -15,13 +15,61 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Input } from "../../components/ui/input";
-import { Colors } from "../../constants/theme";
+import { Colors, Radius } from "../../constants/theme";
 import {
   buscarCategorias,
   type Categoria,
 } from "../../services/categoriaService";
 import { getAddressByCep } from "../../services/api";
 import { cadastrarPrestador } from "../../services/prestadorService";
+
+type Etapa = 1 | 2 | 3;
+
+const ETAPAS: Record<Etapa, { titulo: string; subtitulo: string }> = {
+  1: {
+    titulo: "O que você faz?",
+    subtitulo:
+      "Escolha sua categoria principal. Dá para incluir outras depois.",
+  },
+  2: {
+    titulo: "Conte sobre você",
+    subtitulo:
+      "Escreva uma breve apresentação para os clientes conhecerem seu trabalho.",
+  },
+  3: {
+    titulo: "Onde você atende?",
+    subtitulo:
+      "Informe o endereço usado como referência para oferecer seus serviços.",
+  },
+};
+
+function iconeCategoria(nome: string): React.ComponentProps<
+  typeof MaterialIcons
+>["name"] {
+  const n = nome.toLowerCase();
+  if (n.includes("eletr")) return "live-tv";
+  if (
+    n.includes("beleza") ||
+    n.includes("cabel") ||
+    n.includes("estétic") ||
+    n.includes("estetic")
+  )
+    return "content-cut";
+  if (n.includes("limpeza") || n.includes("faxina")) return "cleaning-services";
+  if (n.includes("pintura")) return "format-paint";
+  if (
+    n.includes("instala") ||
+    n.includes("elétric") ||
+    n.includes("eletric")
+  )
+    return "electrical-services";
+  if (n.includes("jardin") || n.includes("paisag")) return "yard";
+  if (n.includes("reparo") || n.includes("manuten") || n.includes("conserto"))
+    return "handyman";
+  if (n.includes("evento") || n.includes("festa")) return "celebration";
+  if (n.includes("serviço") || n.includes("servico")) return "build";
+  return "work";
+}
 
 export default function ProfessionalRegistrationScreen() {
   const router = useRouter();
@@ -30,7 +78,7 @@ export default function ProfessionalRegistrationScreen() {
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [categoriaId, setCategoriaId] = useState<number | null>(null);
   const [descricao, setDescricao] = useState("");
-  const [etapa, setEtapa] = useState<1 | 2>(1);
+  const [etapa, setEtapa] = useState<Etapa>(1);
   const [cep, setCep] = useState("");
   const [rua, setRua] = useState("");
   const [numero, setNumero] = useState("");
@@ -70,7 +118,7 @@ export default function ProfessionalRegistrationScreen() {
   const cepNormalizado = cep.replace(/\D/g, "");
 
   useEffect(() => {
-    if (etapa !== 2 || cepNormalizado.length !== 8) {
+    if (etapa !== 3 || cepNormalizado.length !== 8) {
       setCepErro("");
       setConsultandoCep(false);
       return;
@@ -116,23 +164,28 @@ export default function ProfessionalRegistrationScreen() {
     return "";
   }, [bairro, cepNormalizado, cidade, estado, numero, rua]);
 
-  function avancarParaEndereco() {
-    if (categoriaId === null) {
-      Alert.alert("Selecione uma categoria", "Escolha o tipo de serviço que você oferece.");
+  function avancar() {
+    if (etapa === 1) {
+      if (categoriaId === null) {
+        Alert.alert("Selecione uma categoria", "Escolha o tipo de serviço que você oferece.");
+        return;
+      }
+      setEtapa(2);
       return;
     }
 
-    if (!descricao.trim()) {
-      Alert.alert("Informe sua descrição", "Conte brevemente como você trabalha.");
-      return;
+    if (etapa === 2) {
+      if (!descricao.trim()) {
+        Alert.alert("Informe sua descrição", "Conte brevemente como você trabalha.");
+        return;
+      }
+      setEtapa(3);
     }
-
-    setEtapa(2);
   }
 
   function voltar() {
-    if (etapa === 2) {
-      setEtapa(1);
+    if (etapa > 1) {
+      setEtapa((current) => (current - 1) as Etapa);
       return;
     }
     router.back();
@@ -145,8 +198,13 @@ export default function ProfessionalRegistrationScreen() {
   }
 
   async function concluirCadastro() {
-    if (categoriaId === null || !descricao.trim()) {
+    if (categoriaId === null) {
       setEtapa(1);
+      return;
+    }
+
+    if (!descricao.trim()) {
+      setEtapa(2);
       return;
     }
 
@@ -182,7 +240,7 @@ export default function ProfessionalRegistrationScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["left", "right", "bottom"]}>
+    <SafeAreaView style={styles.safeArea} edges={["top", "left", "right", "bottom"]}>
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity
           style={styles.backButton}
@@ -191,13 +249,18 @@ export default function ProfessionalRegistrationScreen() {
           accessibilityRole="button"
           accessibilityLabel="Voltar"
         >
-          <MaterialIcons name="arrow-back" size={23} color={Colors.white} />
+          <MaterialIcons name="chevron-left" size={26} color={Colors.primary} />
         </TouchableOpacity>
-        <View style={styles.headerText}>
-          <Text style={styles.headerTitle}>Cadastro profissional</Text>
-          <Text style={styles.headerSubtitle}>Etapa {etapa} de 2</Text>
-        </View>
-        <View style={styles.headerSpacer} />
+        <Text style={styles.headerTitle}>Seu perfil profissional</Text>
+      </View>
+
+      <View style={styles.progressRow}>
+        {([1, 2, 3] as Etapa[]).map((n) => (
+          <View
+            key={n}
+            style={[styles.progressSegment, etapa >= n && styles.progressSegmentActive]}
+          />
+        ))}
       </View>
 
       <KeyboardAvoidingView
@@ -211,210 +274,207 @@ export default function ProfessionalRegistrationScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-        <View style={styles.stepsRow}>
-          <View style={styles.stepItem}>
-            <View style={[styles.stepCircle, styles.stepCircleActive]}>
-              {etapa === 2 ? (
-                <MaterialIcons name="check" size={16} color={Colors.white} />
+          <Text style={styles.stepText}>Passo {etapa} de 3</Text>
+          <Text style={styles.title}>{ETAPAS[etapa].titulo}</Text>
+          <Text style={styles.subtitle}>{ETAPAS[etapa].subtitulo}</Text>
+
+          {etapa === 1 ? (
+            <>
+              {carregando ? (
+                <View style={styles.feedbackContainer}>
+                  <ActivityIndicator color={Colors.primary} />
+                  <Text style={styles.feedbackText}>Carregando categorias...</Text>
+                </View>
+              ) : erro ? (
+                <View style={styles.feedbackContainer}>
+                  <MaterialIcons name="error-outline" size={34} color={Colors.error} />
+                  <Text style={styles.errorText}>{erro}</Text>
+                  <TouchableOpacity
+                    style={styles.retryButton}
+                    onPress={() => void carregarCategorias()}
+                  >
+                    <Text style={styles.retryButtonText}>Tentar novamente</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : categorias.length === 0 ? (
+                <Text style={styles.errorText}>Nenhuma categoria está disponível.</Text>
               ) : (
-                <Text style={styles.stepNumberActive}>1</Text>
-              )}
-            </View>
-            <Text style={styles.stepLabelActive}>Serviço</Text>
-          </View>
-          <View style={[styles.stepLine, etapa === 2 && styles.stepLineActive]} />
-          <View style={styles.stepItem}>
-            <View style={[styles.stepCircle, etapa === 2 && styles.stepCircleActive]}>
-              <Text style={etapa === 2 ? styles.stepNumberActive : styles.stepNumber}>2</Text>
-            </View>
-            <Text style={etapa === 2 ? styles.stepLabelActive : styles.stepLabel}>
-              Endereço
-            </Text>
-          </View>
-        </View>
-
-        {etapa === 1 ? (
-          <>
-            <View style={styles.introCard}>
-              <MaterialIcons name="work-outline" size={24} color={Colors.primary} />
-              <Text style={styles.introText}>
-                Selecione sua categoria e escreva uma breve apresentação para os clientes.
-              </Text>
-            </View>
-
-            <Text style={styles.label}>Categoria</Text>
-            <Text style={styles.helperText}>Selecione uma opção</Text>
-
-            {carregando ? (
-              <View style={styles.feedbackContainer}>
-                <ActivityIndicator color={Colors.primary} />
-                <Text style={styles.feedbackText}>Carregando categorias...</Text>
-              </View>
-            ) : erro ? (
-              <View style={styles.feedbackContainer}>
-                <MaterialIcons name="error-outline" size={34} color={Colors.error} />
-                <Text style={styles.errorText}>{erro}</Text>
-                <TouchableOpacity
-                  style={styles.retryButton}
-                  onPress={() => void carregarCategorias()}
-                >
-                  <Text style={styles.retryButtonText}>Tentar novamente</Text>
-                </TouchableOpacity>
-              </View>
-            ) : categorias.length === 0 ? (
-              <Text style={styles.errorText}>Nenhuma categoria está disponível.</Text>
-            ) : (
-              <View style={styles.categoriesGrid}>
-                {categorias.map((categoria) => {
-                  const selecionada = categoria.id === categoriaId;
-                  return (
-                    <TouchableOpacity
-                      key={categoria.id}
-                      style={[
-                        styles.categoryButton,
-                        selecionada && styles.categoryButtonSelected,
-                      ]}
-                      onPress={() => setCategoriaId(categoria.id)}
-                      activeOpacity={0.75}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected: selecionada }}
-                    >
-                      <MaterialIcons
-                        name={selecionada ? "check-circle" : "radio-button-unchecked"}
-                        size={20}
-                        color={selecionada ? Colors.white : Colors.primary}
-                      />
-                      <Text
+                <View style={styles.categoriesGrid}>
+                  {categorias.map((categoria) => {
+                    const selecionada = categoria.id === categoriaId;
+                    return (
+                      <TouchableOpacity
+                        key={categoria.id}
                         style={[
-                          styles.categoryButtonText,
-                          selecionada && styles.categoryButtonTextSelected,
+                          styles.categoryButton,
+                          selecionada && styles.categoryButtonSelected,
                         ]}
-                        numberOfLines={2}
+                        onPress={() => setCategoriaId(categoria.id)}
+                        activeOpacity={0.75}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: selecionada }}
                       >
-                        {categoria.nome}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            )}
-
-            <View style={styles.descriptionHeader}>
-              <Text style={styles.label}>Descrição profissional</Text>
-              <Text style={styles.characterCount}>{descricao.length}/500</Text>
-            </View>
-            <TextInput
-              style={styles.descriptionInput}
-              value={descricao}
-              onChangeText={setDescricao}
-              onFocus={manterCampoVisivel}
-              placeholder="Ex.: Trabalho com instalações e reparos há 5 anos..."
-              placeholderTextColor={Colors.textSecondary}
-              maxLength={500}
-              multiline
-              numberOfLines={6}
-              textAlignVertical="top"
-            />
-
-            <TouchableOpacity
-              style={styles.submitButton}
-              onPress={avancarParaEndereco}
-              disabled={carregando || categorias.length === 0}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-            >
-              <Text style={styles.submitButtonText}>Continuar</Text>
-              <MaterialIcons name="arrow-forward" size={20} color={Colors.white} />
-            </TouchableOpacity>
-          </>
-        ) : (
-          <>
-            <View style={styles.introCard}>
-              <MaterialIcons name="location-on" size={24} color={Colors.primary} />
-              <Text style={styles.introText}>
-                Informe o endereço usado como referência para oferecer seus serviços.
-              </Text>
-            </View>
-
-            <Input
-              label="CEP"
-              value={cep}
-              onChangeText={(value) => setCep(value.replace(/\D/g, "").slice(0, 8))}
-              placeholder="00000000"
-              keyboardType="numeric"
-              maxLength={8}
-              error={cepErro}
-            />
-
-            {consultandoCep ? (
-              <View style={styles.cepLoading}>
-                <ActivityIndicator size="small" color={Colors.primary} />
-                <Text style={styles.feedbackText}>Consultando CEP...</Text>
-              </View>
-            ) : null}
-
-            <Input
-              label="Rua"
-              value={rua}
-              onChangeText={setRua}
-              placeholder="Digite sua rua"
-              autoCapitalize="words"
-            />
-            <Input
-              label="Número"
-              value={numero}
-              onChangeText={setNumero}
-              onFocus={manterCampoVisivel}
-              placeholder="Número ou S/N"
-            />
-            <Input
-              label="Bairro"
-              value={bairro}
-              onChangeText={setBairro}
-              onFocus={manterCampoVisivel}
-              placeholder="Digite seu bairro"
-              autoCapitalize="words"
-            />
-            <Input
-              label="Cidade"
-              value={cidade}
-              onChangeText={setCidade}
-              onFocus={manterCampoVisivel}
-              placeholder="Digite sua cidade"
-              autoCapitalize="words"
-            />
-            <Input
-              label="Estado"
-              value={estado}
-              onChangeText={(value) => setEstado(value.slice(0, 2).toUpperCase())}
-              onFocus={manterCampoVisivel}
-              placeholder="UF"
-              autoCapitalize="characters"
-              maxLength={2}
-            />
-
-            {enderecoErro && cepNormalizado.length > 0 ? (
-              <Text style={styles.addressError}>{enderecoErro}</Text>
-            ) : null}
-
-            <TouchableOpacity
-              style={[styles.submitButton, enviando && styles.submitButtonDisabled]}
-              onPress={() => void concluirCadastro()}
-              disabled={enviando || consultandoCep}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-            >
-              {enviando ? (
-                <ActivityIndicator color={Colors.white} />
-              ) : (
-                <>
-                  <MaterialIcons name="check" size={20} color={Colors.white} />
-                  <Text style={styles.submitButtonText}>Concluir cadastro</Text>
-                </>
+                        <View
+                          style={[
+                            styles.categoryIconCircle,
+                            selecionada && styles.categoryIconCircleSelected,
+                          ]}
+                        >
+                          <MaterialIcons
+                            name={iconeCategoria(categoria.nome)}
+                            size={24}
+                            color={Colors.primary}
+                          />
+                        </View>
+                        <Text
+                          style={styles.categoryButtonText}
+                          numberOfLines={2}
+                        >
+                          {categoria.nome}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
               )}
-            </TouchableOpacity>
-          </>
-        )}
+
+              <TouchableOpacity
+                style={[
+                  styles.submitButton,
+                  (carregando || categorias.length === 0 || categoriaId === null) &&
+                    styles.submitButtonDisabled,
+                ]}
+                onPress={avancar}
+                disabled={carregando || categorias.length === 0 || categoriaId === null}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+              >
+                <Text style={styles.submitButtonText}>Continuar</Text>
+              </TouchableOpacity>
+            </>
+          ) : null}
+
+          {etapa === 2 ? (
+            <>
+              <View style={styles.descriptionHeader}>
+                <Text style={styles.fieldLabel}>Descrição profissional</Text>
+                <Text style={styles.characterCount}>{descricao.length}/500</Text>
+              </View>
+              <TextInput
+                style={styles.descriptionInput}
+                value={descricao}
+                onChangeText={setDescricao}
+                onFocus={manterCampoVisivel}
+                placeholder="Ex.: Trabalho com instalações e reparos há 5 anos..."
+                placeholderTextColor={Colors.textSecondary}
+                maxLength={500}
+                multiline
+                numberOfLines={7}
+                textAlignVertical="top"
+              />
+
+              <TouchableOpacity
+                style={[styles.submitButton, !descricao.trim() && styles.submitButtonDisabled]}
+                onPress={avancar}
+                disabled={!descricao.trim()}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+              >
+                <Text style={styles.submitButtonText}>Continuar</Text>
+              </TouchableOpacity>
+            </>
+          ) : null}
+
+          {etapa === 3 ? (
+            <>
+              <Input
+                label="CEP"
+                labelStyle={styles.inputLabel}
+                value={cep}
+                onChangeText={(value) => setCep(value.replace(/\D/g, "").slice(0, 8))}
+                placeholder="00000000"
+                keyboardType="numeric"
+                maxLength={8}
+                error={cepErro}
+                style={styles.input}
+              />
+
+              {consultandoCep ? (
+                <View style={styles.cepLoading}>
+                  <ActivityIndicator size="small" color={Colors.primary} />
+                  <Text style={styles.feedbackText}>Consultando CEP...</Text>
+                </View>
+              ) : null}
+
+              <Input
+                label="Rua"
+                labelStyle={styles.inputLabel}
+                value={rua}
+                onChangeText={setRua}
+                placeholder="Digite sua rua"
+                autoCapitalize="words"
+                style={styles.input}
+              />
+              <Input
+                label="Número"
+                labelStyle={styles.inputLabel}
+                value={numero}
+                onChangeText={setNumero}
+                onFocus={manterCampoVisivel}
+                placeholder="Número ou S/N"
+                style={styles.input}
+              />
+              <Input
+                label="Bairro"
+                labelStyle={styles.inputLabel}
+                value={bairro}
+                onChangeText={setBairro}
+                onFocus={manterCampoVisivel}
+                placeholder="Digite seu bairro"
+                autoCapitalize="words"
+                style={styles.input}
+              />
+              <Input
+                label="Cidade"
+                labelStyle={styles.inputLabel}
+                value={cidade}
+                onChangeText={setCidade}
+                onFocus={manterCampoVisivel}
+                placeholder="Digite sua cidade"
+                autoCapitalize="words"
+                style={styles.input}
+              />
+              <Input
+                label="Estado"
+                labelStyle={styles.inputLabel}
+                value={estado}
+                onChangeText={(value) => setEstado(value.slice(0, 2).toUpperCase())}
+                onFocus={manterCampoVisivel}
+                placeholder="UF"
+                autoCapitalize="characters"
+                maxLength={2}
+                style={styles.input}
+              />
+
+              {enderecoErro && cepNormalizado.length > 0 ? (
+                <Text style={styles.addressError}>{enderecoErro}</Text>
+              ) : null}
+
+              <TouchableOpacity
+                style={[styles.submitButton, enviando && styles.submitButtonDisabled]}
+                onPress={() => void concluirCadastro()}
+                disabled={enviando || consultandoCep}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+              >
+                {enviando ? (
+                  <ActivityIndicator color={Colors.white} />
+                ) : (
+                  <Text style={styles.submitButtonText}>Concluir cadastro</Text>
+                )}
+              </TouchableOpacity>
+            </>
+          ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -422,68 +482,64 @@ export default function ProfessionalRegistrationScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: Colors.background },
+  safeArea: { flex: 1, backgroundColor: Colors.white },
   keyboardAvoidingView: { flex: 1 },
   header: {
-    backgroundColor: Colors.primary,
-    minHeight: 88,
-    paddingHorizontal: 12,
-    paddingBottom: 12,
+    paddingHorizontal: 20,
+    paddingBottom: 4,
     flexDirection: "row",
     alignItems: "center",
+    gap: 12,
   },
   backButton: {
     width: 48,
     height: 48,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  headerText: { flex: 1, alignItems: "center", paddingHorizontal: 4 },
-  headerTitle: { color: Colors.white, fontSize: 20, fontWeight: "800" },
-  headerSubtitle: { color: Colors.primaryLight, fontSize: 12, marginTop: 3 },
-  headerSpacer: { width: 48 },
-  container: { padding: 20, paddingBottom: 44 },
-  stepsRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "center",
-    marginBottom: 24,
-  },
-  stepItem: { alignItems: "center", width: 76 },
-  stepCircle: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: Colors.border,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  stepCircleActive: { backgroundColor: Colors.primary },
-  stepNumber: { color: Colors.textSecondary, fontSize: 13, fontWeight: "700" },
-  stepNumberActive: { color: Colors.white, fontSize: 13, fontWeight: "800" },
-  stepLabel: { color: Colors.textSecondary, fontSize: 11, fontWeight: "700", marginTop: 5 },
-  stepLabelActive: { color: Colors.primary, fontSize: 11, fontWeight: "700", marginTop: 5 },
-  stepLine: {
-    width: 70,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: Colors.border,
-    marginTop: 14,
-    marginHorizontal: -18,
-  },
-  stepLineActive: { backgroundColor: Colors.primary },
-  introCard: {
+    borderRadius: 24,
     backgroundColor: Colors.primaryLight,
-    borderRadius: 16,
-    padding: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  headerTitle: {
+    color: Colors.navy,
+    fontSize: 22,
+    fontWeight: "700",
+    flexShrink: 1,
+  },
+  progressRow: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 11,
+    gap: 8,
+    paddingHorizontal: 20,
+    marginTop: 16,
+  },
+  progressSegment: {
+    flex: 1,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: Colors.border,
+  },
+  progressSegmentActive: {
+    backgroundColor: Colors.primary,
+  },
+  container: { padding: 20, paddingBottom: 44 },
+  stepText: {
+    color: Colors.textSecondary,
+    fontSize: 15,
+    fontWeight: "600",
+    marginTop: 8,
+  },
+  title: {
+    color: Colors.navy,
+    fontSize: 26,
+    fontWeight: "700",
+    marginTop: 8,
+  },
+  subtitle: {
+    color: Colors.textSecondary,
+    fontSize: 16,
+    lineHeight: 24,
+    marginTop: 10,
     marginBottom: 24,
   },
-  introText: { flex: 1, color: Colors.textSecondary, fontSize: 13, lineHeight: 19 },
-  label: { color: Colors.ink, fontSize: 15, fontWeight: "700" },
-  helperText: { color: Colors.textSecondary, fontSize: 12, marginTop: 4, marginBottom: 12 },
   feedbackContainer: {
     minHeight: 120,
     alignItems: "center",
@@ -518,53 +574,81 @@ const styles = StyleSheet.create({
   categoriesGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 10,
-    marginBottom: 26,
+    gap: 12,
+    marginBottom: 24,
   },
   categoryButton: {
-    width: "48%",
-    minHeight: 54,
-    borderRadius: 14,
+    flexGrow: 1,
+    flexBasis: "31%",
+    minHeight: 112,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: Colors.border,
     backgroundColor: Colors.white,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    flexDirection: "row",
+    padding: 10,
     alignItems: "center",
+    justifyContent: "center",
     gap: 8,
   },
-  categoryButtonSelected: { backgroundColor: Colors.primary, borderColor: Colors.primary },
-  categoryButtonText: { flex: 1, color: Colors.textSecondary, fontSize: 13, fontWeight: "700" },
-  categoryButtonTextSelected: { color: Colors.white },
+  categoryButtonSelected: {
+    borderWidth: 2,
+    borderColor: Colors.primary,
+    backgroundColor: Colors.skySoft,
+  },
+  categoryIconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: Colors.primaryLight,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  categoryIconCircleSelected: {
+    backgroundColor: Colors.white,
+  },
+  categoryButtonText: {
+    color: Colors.navy,
+    fontSize: 14,
+    fontWeight: "700",
+    textAlign: "center",
+  },
   descriptionHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: 9,
   },
-  characterCount: { color: Colors.textSecondary, fontSize: 11 },
+  fieldLabel: { color: Colors.ink, fontSize: 16, fontWeight: "600" },
+  characterCount: { color: Colors.textSecondary, fontSize: 12 },
   descriptionInput: {
-    minHeight: 138,
+    minHeight: 170,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: Colors.border,
     backgroundColor: Colors.white,
-    padding: 15,
+    padding: 16,
     color: Colors.ink,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 16,
+    lineHeight: 24,
+  },
+  inputLabel: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: Colors.ink,
+  },
+  input: {
+    borderRadius: 16,
+    minHeight: 54,
+    paddingVertical: 16,
   },
   submitButton: {
-    minHeight: 52,
-    borderRadius: 15,
+    minHeight: 56,
+    borderRadius: Radius.pill,
     backgroundColor: Colors.primary,
-    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
     marginTop: 24,
   },
   submitButtonDisabled: { opacity: 0.65 },
-  submitButtonText: { color: Colors.white, fontSize: 15, fontWeight: "800" },
+  submitButtonText: { color: Colors.white, fontSize: 16, fontWeight: "700" },
 });

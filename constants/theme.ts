@@ -18,6 +18,11 @@ export const Colors = {
   textSecondary: '#475569',
   border: '#E2E8F0',
 
+  // Marca / telas de autenticação (mockups de boas-vindas)
+  navy: '#0C2F59',
+  sky: '#7AC7F7',
+  skySoft: '#EFF6FF',
+
   // Semantic
   success: '#16A34A',
   warning: '#F59E0B',

@@ -1,15 +1,18 @@
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { StyleSheet, Text, TouchableOpacity } from "react-native";
-// import { View } from "react-native";
-import { Colors } from "../../constants/theme";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { AuthHero } from "../../components/ui/auth-hero";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
-import { ScreenContainer } from "../../components/ui/screen-container";
-import { AuthHeader } from "../../components/ui/auth-header";
-import { Card } from "../../components/ui/card";
-// import { GoogleSignInButton } from "../../components/ui/google-sign-in-button";
-// import { useGoogleAuth } from "../../hooks/useGoogleAuth";
+import { Colors, Radius } from "../../constants/theme";
 import { useAuth } from "../../contexts/auth-context";
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -23,9 +26,6 @@ export default function LoginScreen() {
   const [submitError, setSubmitError] = useState("");
 
   // Login com Google temporariamente desativado.
-  // const { promptAsync, loading: googleLoading, error: googleError } = useGoogleAuth(() =>
-  //   router.replace("/home")
-  // );
 
   useEffect(() => {
     if (!loading && user) {
@@ -48,6 +48,14 @@ export default function LoginScreen() {
 
   const isFormValid = !emailError && !passwordError;
 
+  function voltar() {
+    if (router.canGoBack?.()) {
+      router.back();
+    } else {
+      router.replace("/");
+    }
+  }
+
   async function handleLogin() {
     setSubmitError("");
     setSubmitting(true);
@@ -63,116 +71,143 @@ export default function LoginScreen() {
   }
 
   return (
-    <ScreenContainer>
-      <AuthHeader
-        title="Bem-vinda de volta"
-        subtitle="Entre com seu e-mail e senha para acessar o dashboard."
-      />
-
-      <Card>
-        {/* Login com Google temporariamente desativado.
-        <GoogleSignInButton
-          onPress={promptAsync}
-          loading={googleLoading}
-        />
-
-        {googleError ? (
-          <Text style={styles.errorText}>{googleError}</Text>
-        ) : null}
-
-        <View style={styles.divider}>
-          <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>ou</Text>
-          <View style={styles.dividerLine} />
-        </View>
-        */}
-
-        <Input
-          label="E-mail"
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          autoComplete="email"
-          keyboardType="email-address"
-          placeholder="email@teste.com"
-          error={emailError}
-          textContentType="emailAddress"
-        />
-
-        <Input
-          label="Senha"
-          value={password}
-          onChangeText={setPassword}
-          placeholder="Digite sua senha"
-          secureTextEntry
-          error={passwordError}
-          textContentType="password"
-        />
-
-        {submitError ? (
-          <Text style={styles.errorText}>{submitError}</Text>
-        ) : null}
-
-        <Button
-          title="Entrar"
-          onPress={handleLogin}
-          disabled={!isFormValid || submitting}
-          loading={submitting}
-          style={styles.submitButton}
-        />
-
-        <TouchableOpacity
-          onPress={() => router.push("/forgot-password")}
-          style={styles.link}
+    <View style={styles.root}>
+      <KeyboardAvoidingView
+        style={styles.keyboard}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          <Text style={styles.linkText}>Esqueci minha senha</Text>
-        </TouchableOpacity>
+          <AuthHero
+            title="Que bom te ver de novo"
+            subtitle="Entre para acompanhar seus pedidos."
+            onBack={voltar}
+          />
 
-        <TouchableOpacity
-          onPress={() => router.push("/signup")}
-          style={styles.link}
-        >
-          <Text style={styles.linkText}>
-            Ainda não tem conta? Criar conta
-          </Text>
-        </TouchableOpacity>
-      </Card>
-    </ScreenContainer>
+          <View style={styles.content}>
+            <Input
+              label="E-mail"
+              labelStyle={styles.inputLabel}
+              value={email}
+              onChangeText={setEmail}
+              autoCapitalize="none"
+              autoComplete="email"
+              keyboardType="email-address"
+              placeholder="voce@email.com"
+              error={emailError}
+              textContentType="emailAddress"
+              style={styles.input}
+            />
+
+            <Input
+              label="Senha"
+              labelStyle={styles.inputLabel}
+              value={password}
+              onChangeText={setPassword}
+              placeholder="Sua senha"
+              secureTextEntry
+              error={passwordError}
+              textContentType="password"
+              style={styles.input}
+            />
+
+            {submitError ? (
+              <Text style={styles.errorText}>{submitError}</Text>
+            ) : null}
+
+            <TouchableOpacity
+              onPress={() => router.push("/forgot-password")}
+              style={styles.forgotLink}
+              accessibilityRole="link"
+            >
+              <Text style={styles.forgotText}>Esqueci minha senha</Text>
+            </TouchableOpacity>
+
+            <Button
+              title="Entrar"
+              onPress={handleLogin}
+              disabled={!isFormValid || submitting}
+              loading={submitting}
+              style={styles.submitButton}
+            />
+
+            <Text style={styles.footerText}>
+              Ainda não tem conta?{" "}
+              <Text
+                style={styles.footerLink}
+                onPress={() => router.push("/signup")}
+                accessibilityRole="link"
+              >
+                Criar conta
+              </Text>
+            </Text>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  submitButton: {
-    marginTop: 8,
-  },
-  link: {
-    marginTop: 18,
-    alignItems: "center",
-  },
-  linkText: {
-    color: Colors.primary,
-    fontWeight: "700",
-  },
-  divider: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginVertical: 20,
-    gap: 10,
-  },
-  dividerLine: {
+  root: {
     flex: 1,
-    height: 1,
-    backgroundColor: Colors.border,
+    backgroundColor: Colors.white,
   },
-  dividerText: {
-    color: Colors.gray,
-    fontSize: 13,
-    fontWeight: "500",
+  keyboard: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    paddingBottom: 48,
+  },
+  content: {
+    paddingHorizontal: 24,
+    paddingTop: 28,
+  },
+  inputLabel: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: Colors.ink,
+  },
+  input: {
+    borderRadius: 16,
+    minHeight: 54,
+    paddingVertical: 16,
   },
   errorText: {
     color: Colors.error,
     fontSize: 13,
-    marginTop: 8,
+    marginTop: 4,
+    marginBottom: 8,
     textAlign: "center",
+  },
+  forgotLink: {
+    alignSelf: "flex-end",
+    paddingVertical: 4,
+    marginTop: -6,
+    marginBottom: 14,
+  },
+  forgotText: {
+    color: Colors.primary,
+    fontSize: 16,
+    fontWeight: "700",
+  },
+  submitButton: {
+    borderRadius: Radius.pill,
+    paddingVertical: 18,
+    minHeight: 56,
+  },
+  footerText: {
+    marginTop: 24,
+    textAlign: "center",
+    fontSize: 16,
+    color: Colors.textSecondary,
+  },
+  footerLink: {
+    color: Colors.primary,
+    fontWeight: "700",
   },
 });

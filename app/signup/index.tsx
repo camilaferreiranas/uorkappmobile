@@ -1,23 +1,64 @@
-import { useRouter } from "expo-router";
+import { MaterialIcons } from "@expo/vector-icons";
+import { type Href, useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
-import { Linking, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { AuthHeader } from "../../components/ui/auth-header";
+import {
+  Linking,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { AuthHero } from "../../components/ui/auth-hero";
 import { Button } from "../../components/ui/button";
-import { Card } from "../../components/ui/card";
-// import { GoogleSignInButton } from "../../components/ui/google-sign-in-button";
 import { Input } from "../../components/ui/input";
-import { ScreenContainer } from "../../components/ui/screen-container";
-import { Colors } from "../../constants/theme";
+import { Colors, Radius } from "../../constants/theme";
 import { useAuth } from "../../contexts/auth-context";
-// import { useGoogleAuth } from "../../hooks/useGoogleAuth";
 import { createUser } from "../../services/userService";
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TERMS_OF_SERVICE_URL = "https://uorkweb.vercel.app/";
 
+type EscolhaInicial = "contratar" | "trabalhar";
+
+interface OpcaoCardProps {
+  icon: React.ComponentProps<typeof MaterialIcons>["name"];
+  title: string;
+  description: string;
+  selected: boolean;
+  onPress: () => void;
+}
+
+function OpcaoCard({ icon, title, description, selected, onPress }: OpcaoCardProps) {
+  return (
+    <TouchableOpacity
+      style={[styles.opcao, selected && styles.opcaoSelected]}
+      onPress={onPress}
+      activeOpacity={0.8}
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
+    >
+      <View style={styles.opcaoIcone}>
+        <MaterialIcons name={icon} size={24} color={Colors.primary} />
+      </View>
+      <View style={styles.opcaoTexto}>
+        <Text style={styles.opcaoTitulo}>{title}</Text>
+        <Text style={styles.opcaoDescricao}>{description}</Text>
+      </View>
+      {selected ? (
+        <MaterialIcons name="check-circle" size={22} color={Colors.primary} />
+      ) : null}
+    </TouchableOpacity>
+  );
+}
+
 export default function SignupScreen() {
   const router = useRouter();
   const { login } = useAuth();
+  const { escolha: escolhaParam } = useLocalSearchParams<{ escolha?: string }>();
+  const [escolha, setEscolha] = useState<EscolhaInicial>(
+    escolhaParam === "trabalhar" ? "trabalhar" : "contratar"
+  );
   const [nome, setNome] = useState("");
   const [sobrenome, setSobrenome] = useState("");
   const [documento, setDocumento] = useState("");
@@ -29,9 +70,6 @@ export default function SignupScreen() {
   const [submitError, setSubmitError] = useState("");
 
   // Cadastro com Google temporariamente desativado.
-  // const { promptAsync, loading: googleLoading, error: googleError } = useGoogleAuth(() =>
-  //   router.replace("/home")
-  // );
 
   const nomeError = useMemo(() => {
     if (!nome.trim()) return "Informe o nome.";
@@ -100,7 +138,9 @@ export default function SignupScreen() {
       contaCriada = true;
 
       await login(emailNormalizado, password);
-      router.replace("/home");
+      const destino: Href =
+        escolha === "trabalhar" ? "/professional-home" : "/home";
+      router.replace(destino);
     } catch (error) {
       const message =
         contaCriada
@@ -122,171 +162,248 @@ export default function SignupScreen() {
     }
   };
 
+  function voltar() {
+    if (router.canGoBack?.()) {
+      router.back();
+    } else {
+      router.replace("/");
+    }
+  }
+
   return (
-    <ScreenContainer>
-      <AuthHeader
-        title="Criar Conta"
-        subtitle="Preencha seus dados para criar sua conta."
-      />
-
-      <Card>
-        {/* Cadastro com Google temporariamente desativado.
-        <GoogleSignInButton
-          label="Cadastrar com Google"
-          onPress={promptAsync}
-          loading={googleLoading}
-          disabled={!termsAccepted}
+    <View style={styles.root}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <AuthHero
+          title="Crie sua conta"
+          subtitle="Para contratar e para trabalhar."
+          onBack={voltar}
         />
 
-        {googleError ? (
-          <Text style={styles.errorText}>{googleError}</Text>
-        ) : null}
+        <View style={styles.content}>
+          <Text style={styles.sectionTitle}>Como você quer começar?</Text>
 
-        <View style={styles.divider}>
-          <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>ou cadastre com e-mail</Text>
-          <View style={styles.dividerLine} />
-        </View>
-        */}
+          <OpcaoCard
+            icon="search"
+            title="Contratar"
+            description="Encontrar alguém para um serviço"
+            selected={escolha === "contratar"}
+            onPress={() => setEscolha("contratar")}
+          />
+          <OpcaoCard
+            icon="work"
+            title="Trabalhar"
+            description="Receber pedidos de clientes"
+            selected={escolha === "trabalhar"}
+            onPress={() => setEscolha("trabalhar")}
+          />
 
-        <View style={styles.termsContainer}>
-          <TouchableOpacity
-            style={styles.checkboxTouchTarget}
-            onPress={() => setTermsAccepted((accepted) => !accepted)}
-            activeOpacity={0.8}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: termsAccepted }}
-            accessibilityLabel="Aceitar os Termos de Serviço"
-            hitSlop={8}
-          >
-            <View style={[styles.checkbox, termsAccepted && styles.checkboxChecked]}>
-              {termsAccepted ? <Text style={styles.checkmark}>✓</Text> : null}
+          <View style={styles.campos}>
+            <Input
+              label="Nome completo"
+              labelStyle={styles.inputLabel}
+              value={nome}
+              onChangeText={setNome}
+              placeholder="Marina Lopes"
+              returnKeyType="next"
+              autoCapitalize="words"
+              error={nomeError}
+              style={styles.input}
+            />
+
+            <Input
+              label="Sobrenome"
+              labelStyle={styles.inputLabel}
+              value={sobrenome}
+              onChangeText={setSobrenome}
+              placeholder="Seu sobrenome"
+              returnKeyType="next"
+              autoCapitalize="words"
+              error={sobrenomeError}
+              style={styles.input}
+            />
+
+            <Input
+              label="Documento"
+              labelStyle={styles.inputLabel}
+              value={documento}
+              onChangeText={setDocumento}
+              placeholder="CPF ou CNPJ"
+              returnKeyType="next"
+              autoCapitalize="none"
+              error={documentoError}
+              style={styles.input}
+            />
+
+            <Input
+              label="E-mail"
+              labelStyle={styles.inputLabel}
+              value={email}
+              onChangeText={setEmail}
+              placeholder="voce@email.com"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoComplete="email"
+              textContentType="emailAddress"
+              error={emailError}
+              style={styles.input}
+            />
+
+            <Input
+              label="Senha"
+              labelStyle={styles.inputLabel}
+              value={password}
+              onChangeText={setPassword}
+              placeholder="Mínimo de 8 caracteres"
+              secureTextEntry
+              textContentType="newPassword"
+              error={passwordError}
+              style={styles.input}
+            />
+
+            <Input
+              label="Confirmação de senha"
+              labelStyle={styles.inputLabel}
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+              placeholder="Repita sua senha"
+              secureTextEntry
+              textContentType="password"
+              error={confirmPasswordError}
+              style={styles.input}
+            />
+
+            <View style={styles.termsContainer}>
+              <TouchableOpacity
+                style={styles.checkboxTouchTarget}
+                onPress={() => setTermsAccepted((accepted) => !accepted)}
+                activeOpacity={0.8}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: termsAccepted }}
+                accessibilityLabel="Aceitar os Termos de Serviço"
+                hitSlop={8}
+              >
+                <View
+                  style={[styles.checkbox, termsAccepted && styles.checkboxChecked]}
+                >
+                  {termsAccepted ? <Text style={styles.checkmark}>✓</Text> : null}
+                </View>
+              </TouchableOpacity>
+              <Text style={styles.termsText}>
+                Li e aceito os{" "}
+                <Text
+                  style={styles.termsTextStrong}
+                  onPress={handleOpenTerms}
+                  accessibilityRole="link"
+                  accessibilityLabel="Abrir Termos de Serviço"
+                >
+                  Termos de Serviço
+                </Text>
+                .
+              </Text>
             </View>
-          </TouchableOpacity>
-          <Text style={styles.termsText}>
-            Li e aceito os{" "}
-            <Text
-              style={styles.termsTextStrong}
-              onPress={handleOpenTerms}
-              accessibilityRole="link"
-              accessibilityLabel="Abrir Termos de Serviço"
-            >
-              Termos de Serviço
+
+            <Text style={styles.helperText}>
+              Pedimos seu CPF ou CNPJ só quando você publicar um pedido ou enviar
+              um orçamento.
             </Text>
-            .
-          </Text>
+
+            {submitError ? (
+              <Text style={styles.errorText}>{submitError}</Text>
+            ) : null}
+
+            <Button
+              title="Criar conta"
+              onPress={handleSignup}
+              disabled={!isFormValid || loading}
+              loading={loading}
+              style={styles.submitButton}
+            />
+          </View>
         </View>
-
-        <Input
-          label="Nome"
-          value={nome}
-          onChangeText={setNome}
-          placeholder="Digite seu nome"
-          returnKeyType="next"
-          autoCapitalize="words"
-          error={nomeError}
-        />
-
-        <Input
-          label="Sobrenome"
-          value={sobrenome}
-          onChangeText={setSobrenome}
-          placeholder="Digite seu sobrenome"
-          returnKeyType="next"
-          autoCapitalize="words"
-          error={sobrenomeError}
-        />
-
-        <Input
-          label="Documento"
-          value={documento}
-          onChangeText={setDocumento}
-          placeholder="CPF ou CNPJ"
-          returnKeyType="next"
-          autoCapitalize="none"
-          error={documentoError}
-        />
-
-        <Input
-          label="E-mail"
-          value={email}
-          onChangeText={setEmail}
-          placeholder="email@teste.com"
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoComplete="email"
-          textContentType="emailAddress"
-          error={emailError}
-        />
-
-        <Input
-          label="Senha"
-          value={password}
-          onChangeText={setPassword}
-          placeholder="Mínimo 8 caracteres"
-          secureTextEntry
-          textContentType="newPassword"
-          error={passwordError}
-        />
-
-        <Input
-          label="Confirmação de senha"
-          value={confirmPassword}
-          onChangeText={setConfirmPassword}
-          placeholder="Repita sua senha"
-          secureTextEntry
-          textContentType="password"
-          error={confirmPasswordError}
-        />
-
-        {submitError ? (
-          <Text style={styles.errorText}>{submitError}</Text>
-        ) : null}
-
-        <Button
-          title="Criar conta"
-          onPress={handleSignup}
-          disabled={!isFormValid || loading}
-          loading={loading}
-          style={styles.submitButton}
-        />
-      </Card>
-    </ScreenContainer>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  submitButton: {
-    marginTop: 4,
+  root: {
+    flex: 1,
+    backgroundColor: Colors.white,
   },
-  errorText: {
-    color: Colors.error,
-    fontSize: 14,
-    marginTop: 12,
-    marginBottom: 4,
-    textAlign: "center",
+  scrollContent: {
+    flexGrow: 1,
+    paddingBottom: 48,
   },
-  divider: {
+  content: {
+    paddingHorizontal: 24,
+    paddingTop: 28,
+  },
+  sectionTitle: {
+    fontSize: 17,
+    fontWeight: "700",
+    color: Colors.ink,
+    marginBottom: 14,
+  },
+  opcao: {
     flexDirection: "row",
     alignItems: "center",
-    marginVertical: 20,
-    gap: 10,
+    gap: 14,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 12,
+    backgroundColor: Colors.white,
   },
-  dividerLine: {
+  opcaoSelected: {
+    borderWidth: 2,
+    borderColor: Colors.primary,
+    backgroundColor: Colors.skySoft,
+  },
+  opcaoIcone: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: Colors.primaryLight,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  opcaoTexto: {
     flex: 1,
-    height: 1,
-    backgroundColor: Colors.border,
   },
-  dividerText: {
-    color: Colors.gray,
-    fontSize: 13,
-    fontWeight: "500",
+  opcaoTitulo: {
+    fontSize: 17,
+    fontWeight: "700",
+    color: Colors.navy,
+  },
+  opcaoDescricao: {
+    fontSize: 15,
+    color: Colors.textSecondary,
+    marginTop: 2,
+  },
+  campos: {
+    marginTop: 12,
+  },
+  inputLabel: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: Colors.ink,
+  },
+  input: {
+    borderRadius: 16,
+    minHeight: 54,
+    paddingVertical: 16,
   },
   termsContainer: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    marginBottom: 20,
+    marginTop: 4,
+    marginBottom: 16,
   },
   checkboxTouchTarget: {
     alignItems: "center",
@@ -321,5 +438,22 @@ const styles = StyleSheet.create({
   termsTextStrong: {
     color: Colors.primary,
     fontWeight: "700",
+  },
+  helperText: {
+    fontSize: 15,
+    lineHeight: 22,
+    color: Colors.textSecondary,
+    marginBottom: 16,
+  },
+  errorText: {
+    color: Colors.error,
+    fontSize: 14,
+    marginBottom: 12,
+    textAlign: "center",
+  },
+  submitButton: {
+    borderRadius: Radius.pill,
+    paddingVertical: 18,
+    minHeight: 56,
   },
 });

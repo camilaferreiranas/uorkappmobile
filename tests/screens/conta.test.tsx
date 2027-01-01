@@ -39,8 +39,8 @@ beforeEach(() => {
 
 describe('Login', () => {
   const preencher = (email = 'ana@example.com', senha = 'segredo123') => {
-    digitar('email@teste.com', email);
-    digitar('Digite sua senha', senha);
+    digitar('voce@email.com', email);
+    digitar('Sua senha', senha);
   };
 
   it('entra e vai para a tela inicial', async () => {
@@ -86,11 +86,11 @@ describe('Login', () => {
 
 describe('Cadastro', () => {
   const preencher = (confirmacao = 'segredo123') => {
-    digitar('Digite seu nome', ' Ana ');
-    digitar('Digite seu sobrenome', 'Silva');
+    digitar('Marina Lopes', ' Ana ');
+    digitar('Seu sobrenome', 'Silva');
     digitar('CPF ou CNPJ', '12345678909');
-    digitar('email@teste.com', 'ana@example.com');
-    digitar('Mínimo 8 caracteres', 'segredo123');
+    digitar('voce@email.com', 'ana@example.com');
+    digitar('Mínimo de 8 caracteres', 'segredo123');
     digitar('Repita sua senha', confirmacao);
   };
   const aceitarTermos = () => fireEvent.press(screen.getByLabelText('Aceitar os Termos de Serviço'));
@@ -142,9 +142,9 @@ describe('Esqueci a senha', () => {
 
   it.each([['', 'Informe seu e-mail.'], ['ana@', 'Digite um e-mail válido.']])('valida "%s"', async (email, erro) => {
     render(<ForgotPasswordScreen />);
-    digitar('email@teste.com', email);
+    digitar('voce@email.com', email);
     expect(screen.queryByText(erro)).toBeNull();
-    await tocar('Continuar');
+    await tocar('Enviar link');
     expect(screen.getByText(erro)).toBeTruthy();
     expect(solicitarRedefinicaoSenha).not.toHaveBeenCalled();
   });
@@ -152,8 +152,8 @@ describe('Esqueci a senha', () => {
   it('envia, espera 60 segundos e permite reenviar', async () => {
     jest.useFakeTimers();
     render(<ForgotPasswordScreen />);
-    digitar('email@teste.com', ' ana@example.com ');
-    await tocar('Continuar');
+    digitar('voce@email.com', ' ana@example.com ');
+    await tocar('Enviar link');
     expect(solicitarRedefinicaoSenha).toHaveBeenCalledWith('ana@example.com');
     expect(screen.getByText('Verifique seu e-mail')).toBeTruthy();
     expect(screen.getByText('Reenviar e-mail em 60s')).toBeTruthy();
@@ -166,8 +166,8 @@ describe('Esqueci a senha', () => {
   it('mostra o erro de envio', async () => {
     jest.mocked(solicitarRedefinicaoSenha).mockRejectedValue(new Error('Sem conexão'));
     render(<ForgotPasswordScreen />);
-    digitar('email@teste.com', 'ana@example.com');
-    await tocar('Continuar');
+    digitar('voce@email.com', 'ana@example.com');
+    await tocar('Enviar link');
     expect(screen.getByText('Sem conexão')).toBeTruthy();
     expect(screen.queryByText('Verifique seu e-mail')).toBeNull();
   });
