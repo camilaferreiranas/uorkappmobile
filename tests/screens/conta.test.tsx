@@ -1,6 +1,6 @@
 /** Telas de conta: login, cadastro, recuperação de senha e endereço. */
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { Alert, Linking } from 'react-native';
 import AddressScreen from '../../app/address';
 import ForgotPasswordScreen from '../../app/forgot-password';
 import LoginScreen from '../../app/login';
@@ -100,6 +100,18 @@ describe('Cadastro', () => {
     digitar('Repita sua senha', confirmacao);
   };
   const aceitarTermos = () => fireEvent.press(screen.getByLabelText('Aceitar os Termos de Serviço'));
+
+  it('abre a nova política de privacidade sem aceitar os termos automaticamente', async () => {
+    const abrirUrl = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    try {
+      render(<SignupScreen />);
+      await act(async () => void fireEvent.press(screen.getByRole('link', { name: 'Abrir Política de Privacidade' })));
+      expect(abrirUrl).toHaveBeenCalledWith('https://appuorkweb.vercel.app/');
+      expect(screen.getByRole('checkbox', { name: 'Aceitar os Termos de Serviço', checked: false })).toBeTruthy();
+    } finally {
+      abrirUrl.mockRestore();
+    }
+  });
 
   it('cria a conta e já entra', async () => {
     render(<SignupScreen />);

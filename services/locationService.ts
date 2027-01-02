@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Location from "expo-location";
-import { Linking, Platform } from "react-native";
+import { Linking, PermissionsAndroid, Platform } from "react-native";
 import { API_URL } from "./api_url";
 import { getToken } from "./token-storage";
 
@@ -17,7 +17,8 @@ interface LocalizacaoSalva extends Coordenadas {
   capturadaEm: number;
 }
 
-const LOCALIZACAO_KEY = "ultima_localizacao";
+const LOCALIZACAO_KEY = "ultima_localizacao_aproximada";
+const CELULAS_POR_GRAU = 32;
 const LOCALIZACAO_VALIDADE_MS = 15 * 60 * 1000;
 const SINCRONIZACAO_VALIDADE_MS = 5 * 60 * 1000;
 const VERIFICACAO_PERMISSAO_TIMEOUT_MS = 1500;
@@ -76,14 +77,33 @@ async function salvarLocalizacao(localizacao: LocalizacaoSalva): Promise<void> {
   await AsyncStorage.setItem(LOCALIZACAO_KEY, value);
 }
 
-export async function obterLocalizacaoAtual(): Promise<Coordenadas | null> {
+async function solicitarPermissaoAproximada(): Promise<"concedida" | "negada" | "bloqueada"> {
+  if (Platform.OS === "android") {
+    // O pedido padrão do Expo inclui ACCESS_FINE_LOCATION no Android.
+    const resposta = await PermissionsAndroid.request(
+      PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION
+    );
+    if (resposta === PermissionsAndroid.RESULTS.GRANTED) return "concedida";
+    return resposta === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN ? "bloqueada" : "negada";
+  }
+
+  const permissao = await Location.requestForegroundPermissionsAsync();
+  return permissao.status === Location.PermissionStatus.GRANTED
+    ? "concedida"
+    : permissao.canAskAgain ? "negada" : "bloqueada";
+}
+
+function aproximarCoordenada(valor: number): number {
+  return Math.round(valor * CELULAS_POR_GRAU) / CELULAS_POR_GRAU;
+}
+
+export async function obterLocalizacaoAtual(solicitarPermissao = true): Promise<Coordenadas | null> {
   try {
     const permissaoAtual = await Location.getForegroundPermissionsAsync();
-    const permissao =
-      permissaoAtual.status === Location.PermissionStatus.GRANTED
-        ? permissaoAtual
-        : await Location.requestForegroundPermissionsAsync();
-    if (permissao.status !== Location.PermissionStatus.GRANTED) {
+    if (
+      permissaoAtual.status !== Location.PermissionStatus.GRANTED &&
+      (!solicitarPermissao || await solicitarPermissaoAproximada() !== "concedida")
+    ) {
       return null;
     }
   } catch (error) {
@@ -105,11 +125,12 @@ export async function obterLocalizacaoAtual(): Promise<Coordenadas | null> {
 
   try {
     const location = await Location.getCurrentPositionAsync({
-      accuracy: Location.Accuracy.Balanced,
+      accuracy: Location.Accuracy.Low,
+      mayShowUserSettingsDialog: false,
     });
     const localizacaoAtual: LocalizacaoSalva = {
-      latitude: location.coords.latitude,
-      longitude: location.coords.longitude,
+      latitude: aproximarCoordenada(location.coords.latitude),
+      longitude: aproximarCoordenada(location.coords.longitude),
       capturadaEm: Date.now(),
     };
 
@@ -137,33 +158,23 @@ export async function obterLocalizacaoDetalhadaAtual(): Promise<LocalizacaoDetal
     const [endereco] = await Location.reverseGeocodeAsync(coordenadas);
     const descricao = endereco
       ? [
-          endereco.street,
-          endereco.streetNumber,
           endereco.district,
           endereco.city,
           endereco.region,
-          endereco.postalCode,
         ]
           .filter((parte): parte is string => Boolean(parte?.trim()))
           .join(", ")
       : "";
 
-    return {
-      ...coordenadas,
-      descricao:
-        descricao ||
-        `${coordenadas.latitude.toFixed(6)}, ${coordenadas.longitude.toFixed(6)}`,
-    };
+    return descricao ? { ...coordenadas, descricao } : null;
   } catch {
-    return {
-      ...coordenadas,
-      descricao: `${coordenadas.latitude.toFixed(6)}, ${coordenadas.longitude.toFixed(6)}`,
-    };
+    return null;
   }
 }
 
 export async function sincronizarLocalizacaoUsuario(
-  forcar = false
+  forcar = false,
+  solicitarPermissao = true
 ): Promise<boolean> {
   if (!forcar && Date.now() - ultimaSincronizacao < SINCRONIZACAO_VALIDADE_MS) {
     return true;
@@ -172,7 +183,7 @@ export async function sincronizarLocalizacaoUsuario(
 
   sincronizacaoEmAndamento = (async () => {
     const [localizacao, storedToken] = await Promise.all([
-      obterLocalizacaoAtual(),
+      obterLocalizacaoAtual(solicitarPermissao),
       getToken(),
     ]);
     if (!localizacao) return false;
@@ -221,7 +232,7 @@ export async function sincronizarLocalizacaoParaBusca(): Promise<boolean> {
     }
 
     return await aguardarComLimite(
-      sincronizarLocalizacaoUsuario(),
+      sincronizarLocalizacaoUsuario(false, false),
       SINCRONIZACAO_BUSCA_TIMEOUT_MS,
       false
     );
@@ -248,8 +259,12 @@ export async function solicitarOuAbrirConfiguracoesLocalizacao(): Promise<Result
       return "configuracoes";
     }
 
-    const permissao = await Location.requestForegroundPermissionsAsync();
-    if (permissao.status !== Location.PermissionStatus.GRANTED) {
+    const permissao = await solicitarPermissaoAproximada();
+    if (permissao === "bloqueada") {
+      await Linking.openSettings();
+      return "configuracoes";
+    }
+    if (permissao === "negada") {
       return "negada";
     }
 

@@ -37,7 +37,7 @@ interface AuthContextValue {
   updateAddress: (endereco: Endereco) => Promise<UserProfile>;
   updatePhoto: (photo: ProfilePhotoAsset) => Promise<UserProfile>;
   removePhoto: () => Promise<UserProfile>;
-  logout: () => Promise<void>;
+  logout: (options?: { localOnly?: boolean }) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -260,14 +260,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return profile;
   }
 
-  async function logout() {
+  async function logout({ localOnly = false } = {}) {
     authOperation.current += 1;
     setUser(null);
     setLoading(false);
-    const stored = await getToken();
     try {
-      if (stored && stored.expiresAt > Date.now()) {
-        await removerPushTokenAtual(stored.accessToken);
+      if (!localOnly) {
+        const stored = await getToken();
+        if (stored && stored.expiresAt > Date.now()) {
+          await removerPushTokenAtual(stored.accessToken);
+        }
       }
     } catch {
       // O logout local não deve ser bloqueado por indisponibilidade da rede.

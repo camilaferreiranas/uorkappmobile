@@ -2,7 +2,7 @@ import { API, chamada, responder, tokenValido } from '../helpers/http';
 
 const mockLocation = {
   PermissionStatus: { GRANTED: 'granted', DENIED: 'denied' },
-  Accuracy: { Balanced: 3 },
+  Accuracy: { Low: 2 },
   getForegroundPermissionsAsync: jest.fn(),
   requestForegroundPermissionsAsync: jest.fn(),
   getCurrentPositionAsync: jest.fn(),
@@ -16,7 +16,8 @@ jest.mock('../../services/token-storage', () => ({ getToken: () => mockGetToken(
 
 const concedida = { status: 'granted', canAskAgain: true };
 const negada = { status: 'denied', canAskAgain: true };
-const ponto = { latitude: -12.9, longitude: -38.5 };
+const pontoCapturado = { latitude: -12.91234, longitude: -38.49876 };
+const ponto = { latitude: -12.90625, longitude: -38.5 };
 
 // O serviço guarda a última sincronização em memória; cada teste usa um módulo novo.
 let servico: typeof import('../../services/locationService');
@@ -32,7 +33,7 @@ beforeEach(() => {
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
   mockLocation.getForegroundPermissionsAsync.mockResolvedValue(concedida);
   mockLocation.requestForegroundPermissionsAsync.mockResolvedValue(negada);
-  mockLocation.getCurrentPositionAsync.mockResolvedValue({ coords: ponto });
+  mockLocation.getCurrentPositionAsync.mockResolvedValue({ coords: pontoCapturado });
   mockLocation.reverseGeocodeAsync.mockResolvedValue([]);
   mockStorage.getItem.mockResolvedValue(null);
   mockStorage.setItem.mockResolvedValue(undefined);
@@ -41,9 +42,26 @@ beforeEach(() => {
 afterEach(() => jest.useRealTimers());
 
 describe('obterLocalizacaoAtual', () => {
-  it('captura e guarda a posição', async () => {
+  it('captura com baixa precisão e guarda apenas a posição aproximada', async () => {
     await expect(servico.obterLocalizacaoAtual()).resolves.toEqual(ponto);
+    expect(mockLocation.getCurrentPositionAsync).toHaveBeenCalledWith({ accuracy: 2, mayShowUserSettingsDialog: false });
+    expect(mockStorage.getItem).toHaveBeenCalledWith('ultima_localizacao_aproximada');
     expect(JSON.parse(mockStorage.setItem.mock.calls[0][1])).toEqual({ ...ponto, capturadaEm: Date.now() });
+  });
+
+  it('pede apenas permissão aproximada no Android', async () => {
+    const { Platform, PermissionsAndroid } = require('react-native') as typeof import('react-native');
+    const plataforma = jest.replaceProperty(Platform, 'OS', 'android');
+    const pedir = jest.spyOn(PermissionsAndroid, 'request').mockResolvedValue(PermissionsAndroid.RESULTS.GRANTED);
+    try {
+      mockLocation.getForegroundPermissionsAsync.mockResolvedValue(negada);
+      await expect(servico.obterLocalizacaoAtual()).resolves.toEqual(ponto);
+      expect(pedir).toHaveBeenCalledWith(PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION);
+      expect(mockLocation.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+    } finally {
+      pedir.mockRestore();
+      plataforma.restore();
+    }
   });
 
   it('devolve null sem permissão', async () => {
@@ -76,20 +94,19 @@ describe('obterLocalizacaoAtual', () => {
 });
 
 describe('obterLocalizacaoDetalhadaAtual', () => {
-  it('monta o endereço sem as partes vazias', async () => {
+  it('sugere só a região, sem afirmar rua, número ou CEP', async () => {
     mockLocation.reverseGeocodeAsync.mockResolvedValue([
-      { street: 'Rua A', streetNumber: null, district: ' ', city: 'Salvador', region: 'BA', postalCode: '41950-320' },
+      { street: 'Rua A', streetNumber: '7', district: 'Rio Vermelho', city: 'Salvador', region: 'BA', postalCode: '41950-320' },
     ]);
     await expect(servico.obterLocalizacaoDetalhadaAtual()).resolves.toEqual({
-      ...ponto, descricao: 'Rua A, Salvador, BA, 41950-320',
+      ...ponto, descricao: 'Rio Vermelho, Salvador, BA',
     });
   });
 
-  it('usa as coordenadas quando não há endereço ou a consulta falha', async () => {
-    const esperado = { ...ponto, descricao: '-12.900000, -38.500000' };
-    await expect(servico.obterLocalizacaoDetalhadaAtual()).resolves.toEqual(esperado);
+  it('não usa coordenadas como se fossem endereço quando a consulta falha', async () => {
+    await expect(servico.obterLocalizacaoDetalhadaAtual()).resolves.toBeNull();
     mockLocation.reverseGeocodeAsync.mockRejectedValue(new Error('offline'));
-    await expect(servico.obterLocalizacaoDetalhadaAtual()).resolves.toEqual(esperado);
+    await expect(servico.obterLocalizacaoDetalhadaAtual()).resolves.toBeNull();
   });
 });
 

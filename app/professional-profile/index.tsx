@@ -17,6 +17,7 @@ import {
 import { ProfessionalColors as Colors } from "../../constants/theme";
 import { ProfessionalNavBar } from "../../components/ui/professional-nav-bar";
 import { ProfileAvatar } from "../../components/ui/profile-avatar";
+import { DeleteAccountModal } from "../../components/ui/delete-account-modal";
 import { getInitials } from "../../utils/get-initials";
 import {
   buscarMeuPerfilPrestador,
@@ -25,6 +26,7 @@ import {
   type ServicoPrestador,
 } from "../../services/prestadorService";
 import { useAuth } from "../../contexts/auth-context";
+import { useNotifications } from "../../contexts/notification-context";
 
 function formatCurrency(value: number) {
   return value.toLocaleString("pt-BR", {
@@ -70,11 +72,13 @@ const menuItems = [
   { icon: "notifications", label: "Notificações" },
   { icon: "help-outline", label: "Ajuda e suporte" },
   { icon: "logout", label: "Sair da conta" },
+  { icon: "delete-outline", label: "Excluir perfil profissional" },
 ];
 
 export default function ProfessionalProfileScreen() {
   const router = useRouter();
   const { autorizarLocalizacao, logout } = useAuth();
+  const { sincronizarPrestador } = useNotifications();
   const [profile, setProfile] = useState<PerfilPrestador | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -83,6 +87,7 @@ export default function ProfessionalProfileScreen() {
   const [deleteError, setDeleteError] = useState("");
   const [serviceLimitVisible, setServiceLimitVisible] = useState(false);
   const [serviceMenu, setServiceMenu] = useState<ServicoPrestador | null>(null);
+  const [exclusaoAberta, setExclusaoAberta] = useState(false);
 
   const carregarPerfil = useCallback(async () => {
     try {
@@ -186,6 +191,11 @@ export default function ProfessionalProfileScreen() {
   }
 
   async function handleMenuPress(label: string) {
+    if (label === "Excluir perfil profissional") {
+      setExclusaoAberta(true);
+      return;
+    }
+
     if (label === "Editar perfil") {
       router.push({
         pathname: "/edit-profile",
@@ -390,24 +400,27 @@ export default function ProfessionalProfileScreen() {
         ))}
 
         <View style={styles.menuCard}>
-          {menuItems.map((item, index) => (
+          {menuItems.map((item, index) => {
+            const destructive = item.label === "Sair da conta" || item.label === "Excluir perfil profissional";
+            return (
             <TouchableOpacity
               key={item.label}
               style={[styles.menuItem, index < menuItems.length - 1 && styles.menuItemBorder]}
               onPress={() => void handleMenuPress(item.label)}
               activeOpacity={0.7}
+              accessibilityRole="button"
             >
               <View style={styles.menuIconWrapper}>
                 <MaterialIcons
                   name={item.icon as any}
                   size={18}
-                  color={item.label === "Sair da conta" ? Colors.error : Colors.primary}
+                  color={destructive ? Colors.error : Colors.primary}
                 />
               </View>
               <Text
                 style={[
                   styles.menuLabel,
-                  item.label === "Sair da conta" && styles.menuLabelDanger,
+                  destructive && styles.menuLabelDanger,
                 ]}
               >
                 {item.label}
@@ -416,9 +429,22 @@ export default function ProfessionalProfileScreen() {
                 <MaterialIcons name="chevron-right" size={20} color={Colors.textSecondary} />
               ) : null}
             </TouchableOpacity>
-          ))}
+            );
+          })}
         </View>
       </ScrollView>
+
+      <DeleteAccountModal
+        visible={exclusaoAberta}
+        escopo="PRESTADOR"
+        primary={Colors.primary}
+        onClose={() => setExclusaoAberta(false)}
+        onDeleted={() => {
+          setExclusaoAberta(false);
+          void sincronizarPrestador().catch(() => undefined);
+          router.dismissTo("/(tabs)/home");
+        }}
+      />
 
       <Modal
         visible={serviceMenu !== null}

@@ -2,7 +2,7 @@
   "expo": {
     "name": "uork",
     "slug": "uork",
-    "version": "1.0.6",
+    "version": "1.0.10",
     "orientation": "portrait",
     "icon": "./assets/images/uork-app-icon.png",
     "scheme": "uork",
@@ -13,7 +13,7 @@
     },
     "android": {
       "package": "br.com.uork",
-      "versionCode": 7,
+      "versionCode": 11,
       "googleServicesFile": "./google-services.json",
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
@@ -23,6 +23,10 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
+      "blockedPermissions": [
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION"
+      ],
       "permissions": [
         "android.permission.READ_MEDIA_IMAGES"
       ]

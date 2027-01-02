@@ -32,13 +32,17 @@ describe('publicarDemanda', () => {
     localizacao: 'Salvador', urgencia: 'URGENTE' as const,
   };
 
-  it('envia os dados com a localização do aparelho e devolve a demanda', async () => {
+  it('envia o endereço sem pedir ou sincronizar a localização do aparelho', async () => {
+    jest.mocked(sincronizarLocalizacaoUsuario).mockResolvedValue(false);
+    jest.mocked(obterLocalizacaoAtual).mockResolvedValue(null);
     responder({ success: true, data: { id: 1 } });
     await expect(demanda.publicarDemanda(payload)).resolves.toEqual({ id: 1 });
     expect(campos()).toEqual({
       categoriaId: ['2'], titulo: ['Trocar lâmpada'], descricao: ['Lâmpada da sala'],
-      localizacao: ['Salvador'], urgencia: ['URGENTE'], latitude: ['-12.9'], longitude: ['-38.5'],
+      localizacao: ['Salvador'], urgencia: ['URGENTE'],
     });
+    expect(sincronizarLocalizacaoUsuario).not.toHaveBeenCalled();
+    expect(obterLocalizacaoAtual).not.toHaveBeenCalled();
   });
 
   it('usa coordenadas, orçamento e fotos informados', async () => {
@@ -52,18 +56,6 @@ describe('publicarDemanda', () => {
       latitude: ['0'], longitude: ['0'], orcamento: ['150.5'],
       fotos: [{ uri: 'file:///a.png', name: 'a.png', type: 'image/png' }],
     });
-  });
-
-  it('exige autorização de localização', async () => {
-    jest.mocked(sincronizarLocalizacaoUsuario).mockResolvedValue(false);
-    await expect(demanda.publicarDemanda(payload)).rejects.toThrow('Autorize a localização');
-    expect(fetch).not.toHaveBeenCalled();
-  });
-
-  it('não publica sem coordenadas', async () => {
-    jest.mocked(obterLocalizacaoAtual).mockResolvedValue(null);
-    await expect(demanda.publicarDemanda(payload)).rejects.toThrow('obter a localização necessária');
-    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('bloqueia conteúdo ofensivo antes da requisição', async () => {

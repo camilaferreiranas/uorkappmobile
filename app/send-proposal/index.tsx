@@ -22,9 +22,9 @@ import { PillGroup } from "../../components/ui/pill-group";
 import { Select } from "../../components/ui/select";
 import { ProfessionalColors as Colors } from "../../constants/theme";
 import { useAuth } from "../../contexts/auth-context";
-import { getAddressByCep, type CepResult } from "../../services/api";
-import { obterLocalizacaoDetalhadaAtual } from "../../services/locationService";
+import { getAddressByCep } from "../../services/api";
 import { enviarProposta, type NovaProposta } from "../../services/propostaService";
+import { entradaPareceCep, montarEnderecoDoCep } from "../../utils/endereco-cep";
 import { erroTelefoneBrasileiro } from "../../utils/validar-telefone";
 
 const OUTROS = "Outros";
@@ -83,32 +83,6 @@ function lerServicos(valor?: string): string[] {
   }
 }
 
-function entradaPareceCep(valor: string): boolean {
-  return /^[\d.\s-]+$/.test(valor.trim());
-}
-
-function formatarCep(cep: string): string {
-  const digitos = cep.replace(/\D/g, "").slice(0, 8);
-  return digitos.length > 5
-    ? `${digitos.slice(0, 5)}-${digitos.slice(5)}`
-    : digitos;
-}
-
-function montarEnderecoDoCep(endereco: CepResult): string {
-  const cidadeEstado = [endereco.cidade, endereco.estado]
-    .filter(Boolean)
-    .join(" - ");
-
-  return [
-    endereco.rua,
-    endereco.bairro,
-    cidadeEstado,
-    `CEP ${formatarCep(endereco.cep)}`,
-  ]
-    .filter(Boolean)
-    .join(", ");
-}
-
 export default function SendProposalScreen() {
   const router = useRouter();
   const { user, updatePhone } = useAuth();
@@ -147,7 +121,6 @@ export default function SendProposalScreen() {
   const [foto, setFoto] = useState<FotoProposta | undefined>();
   const [erros, setErros] = useState<ErrosFormulario>({});
   const [erroEnvio, setErroEnvio] = useState("");
-  const [obtendoLocalizacao, setObtendoLocalizacao] = useState(false);
   const [consultandoCep, setConsultandoCep] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [enviada, setEnviada] = useState(false);
@@ -155,34 +128,10 @@ export default function SendProposalScreen() {
   const [telefoneModal, setTelefoneModal] = useState("");
   const [erroTelefoneModal, setErroTelefoneModal] = useState("");
   const [salvandoTelefone, setSalvandoTelefone] = useState(false);
-  const requisicaoLocalizacao = useRef(0);
+  const requisicaoCep = useRef(0);
 
   const tipoServico =
     servicoSelecionado === OUTROS ? outroServico.trim() : servicoSelecionado.trim();
-
-  async function usarLocalizacaoAtual() {
-    const requisicaoAtual = ++requisicaoLocalizacao.current;
-    setObtendoLocalizacao(true);
-    setConsultandoCep(false);
-    setErroEnvio("");
-    try {
-      const atual = await obterLocalizacaoDetalhadaAtual();
-      if (requisicaoAtual !== requisicaoLocalizacao.current) return;
-      if (!atual) {
-        Alert.alert(
-          "Localização não disponível",
-          "Permita o acesso à localização ou informe o endereço do serviço."
-        );
-        return;
-      }
-      setLocalizacao(atual.descricao);
-      setErros((atuais) => ({ ...atuais, localizacao: undefined }));
-    } finally {
-      if (requisicaoAtual === requisicaoLocalizacao.current) {
-        setObtendoLocalizacao(false);
-      }
-    }
-  }
 
   async function resolverLocalizacaoDigitada(): Promise<string | null> {
     const valor = localizacao.trim();
@@ -197,20 +146,19 @@ export default function SendProposalScreen() {
       return null;
     }
 
-    const requisicaoAtual = ++requisicaoLocalizacao.current;
+    const requisicaoAtual = ++requisicaoCep.current;
     setConsultandoCep(true);
-    setObtendoLocalizacao(false);
     setErroEnvio("");
     try {
       const endereco = await getAddressByCep(cep);
-      if (requisicaoAtual !== requisicaoLocalizacao.current) return null;
+      if (requisicaoAtual !== requisicaoCep.current) return null;
 
       const enderecoCompleto = montarEnderecoDoCep(endereco);
       setLocalizacao(enderecoCompleto);
       setErros((atuais) => ({ ...atuais, localizacao: undefined }));
       return enderecoCompleto;
     } catch (error) {
-      if (requisicaoAtual !== requisicaoLocalizacao.current) return null;
+      if (requisicaoAtual !== requisicaoCep.current) return null;
       setErros((atuais) => ({
         ...atuais,
         localizacao:
@@ -220,7 +168,7 @@ export default function SendProposalScreen() {
       }));
       return null;
     } finally {
-      if (requisicaoAtual === requisicaoLocalizacao.current) {
+      if (requisicaoAtual === requisicaoCep.current) {
         setConsultandoCep(false);
       }
     }
@@ -452,20 +400,18 @@ export default function SendProposalScreen() {
           label="CEP ou endereço do serviço"
           value={localizacao}
           onChangeText={(valor) => {
-            requisicaoLocalizacao.current += 1;
+            requisicaoCep.current += 1;
             setConsultandoCep(false);
-            setObtendoLocalizacao(false);
             setLocalizacao(valor);
             setErros((atuais) => ({ ...atuais, localizacao: undefined }));
           }}
-          placeholder="Ex.: 41950-320 ou Rua, número e bairro"
+          placeholder="Ex.: Rua das Flores, 123, apto. 202"
           maxLength={MAX_LOCALIZACAO}
           error={erros.localizacao}
           style={styles.input}
         />
         <Text style={styles.locationHint}>
-          Digite os 8 números do CEP para buscar o endereço automaticamente ou
-          informe o endereço completo.
+          Informe a rua, o número e o bairro. Inclua o complemento, se houver.
         </Text>
         {consultandoCep ? (
           <View style={styles.cepLoading}>
@@ -473,13 +419,6 @@ export default function SendProposalScreen() {
             <Text style={styles.cepLoadingText}>Consultando CEP...</Text>
           </View>
         ) : null}
-        <Button
-          title={obtendoLocalizacao ? "Obtendo localização..." : "Usar localização atual"}
-          onPress={() => void usarLocalizacaoAtual()}
-          loading={obtendoLocalizacao}
-          disabled={obtendoLocalizacao || consultandoCep || enviando}
-          style={styles.locationButton}
-        />
 
         <PillGroup
           label="Urgência da demanda"
@@ -526,7 +465,7 @@ export default function SendProposalScreen() {
         <Button
           title={enviando ? "Enviando..." : "Enviar proposta"}
           onPress={() => void enviar()}
-          disabled={enviando || consultandoCep || obtendoLocalizacao}
+          disabled={enviando || consultandoCep}
           style={styles.submitButton}
         />
         {enviando ? <ActivityIndicator style={styles.loading} color={Colors.primary} /> : null}
@@ -614,16 +553,6 @@ const styles = StyleSheet.create({
   input: { backgroundColor: Colors.white, borderColor: Colors.border },
   textArea: { minHeight: 130, textAlignVertical: "top" },
   fieldError: { color: Colors.error, fontSize: 13, marginTop: -14, marginBottom: 16 },
-  locationButton: {
-    alignSelf: "flex-start",
-    width: "auto",
-    minWidth: 210,
-    marginTop: -8,
-    marginBottom: 22,
-    borderRadius: 15,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-  },
   locationHint: {
     color: Colors.textSecondary,
     fontSize: 12,
