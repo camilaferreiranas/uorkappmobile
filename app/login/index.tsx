@@ -1,5 +1,6 @@
+import { useFocusEffect } from "@react-navigation/native";
 import { useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -27,11 +28,15 @@ export default function LoginScreen() {
 
   // Login com Google temporariamente desativado.
 
-  useEffect(() => {
-    if (!loading && user) {
-      router.replace("/home");
-    }
-  }, [loading, router, user]);
+  // Só redireciona quando o login está visível (evita interceptar telas
+  // abertas por cima dele, como o cadastro de prestador).
+  useFocusEffect(
+    useCallback(() => {
+      if (!loading && user) {
+        router.replace("/home");
+      }
+    }, [loading, router, user])
+  );
 
   const emailError = useMemo(() => {
     if (!email.trim()) return "Informe o e-mail.";

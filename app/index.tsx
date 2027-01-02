@@ -1,11 +1,20 @@
 import { MaterialIcons } from "@expo/vector-icons";
+import { useFocusEffect } from "@react-navigation/native";
 import { useRouter } from "expo-router";
-import { useEffect, useRef } from "react";
-import { Animated, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useCallback, useEffect, useRef } from "react";
+import {
+  Animated,
+  Image,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { UorkLogo } from "../components/ui/uork-logo";
 import { Colors } from "../constants/theme";
 import { useAuth } from "../contexts/auth-context";
+
+const LOGO = require("../assets/images/uork-app-icon.png");
 
 interface CardProps {
   variant: "primary" | "sky";
@@ -68,17 +77,21 @@ export default function SplashScreen() {
     }).start();
   }, [fadeAnim]);
 
-  useEffect(() => {
-    if (!loading && user) {
-      router.replace("/home");
-    }
-  }, [loading, router, user]);
+  // Redireciona só quando esta tela está visível: ela fica montada por baixo
+  // das telas de signup/login e não pode interceptar o fluxo delas.
+  useFocusEffect(
+    useCallback(() => {
+      if (!loading && user) {
+        router.replace("/home");
+      }
+    }, [loading, router, user])
+  );
 
   return (
     <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
       <Animated.View style={[styles.content, { opacity: fadeAnim }]}>
         <View style={styles.logoRow}>
-          <UorkLogo size={38} />
+          <Image source={LOGO} style={styles.logo} resizeMode="contain" />
           <Text style={styles.wordmark}>uork</Text>
         </View>
 
@@ -140,7 +153,11 @@ const styles = StyleSheet.create({
   logoRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 12,
+  },
+  logo: {
+    width: 48,
+    height: 48,
   },
   wordmark: {
     color: Colors.navy,

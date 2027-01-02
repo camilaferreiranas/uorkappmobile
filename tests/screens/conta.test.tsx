@@ -14,6 +14,12 @@ const mockRouter = { replace: jest.fn(), push: jest.fn(), back: jest.fn(), dismi
 const mockAuth = { user: null as object | null, loading: false, login: jest.fn(), updateAddress: jest.fn() };
 let mockParams = {};
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useLocalSearchParams: () => mockParams }));
+jest.mock('@react-navigation/native', () => ({
+  useFocusEffect: (efeito: () => void) => {
+    const { useEffect } = jest.requireActual('react');
+    useEffect(efeito, [efeito]);
+  },
+}));
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 jest.mock('../../contexts/auth-context', () => ({ useAuth: () => mockAuth }));
 jest.mock('../../services/api', () => ({ getAddressByCep: jest.fn() }));

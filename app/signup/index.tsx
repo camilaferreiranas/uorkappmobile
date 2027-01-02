@@ -139,7 +139,9 @@ export default function SignupScreen() {
 
       await login(emailNormalizado, password);
       const destino: Href =
-        escolha === "trabalhar" ? "/professional-home" : "/home";
+        escolha === "trabalhar"
+          ? "/professional-registration"
+          : "/home";
       router.replace(destino);
     } catch (error) {
       const message =
@@ -203,7 +205,7 @@ export default function SignupScreen() {
 
           <View style={styles.campos}>
             <Input
-              label="Nome completo"
+              label="Nome"
               labelStyle={styles.inputLabel}
               value={nome}
               onChangeText={setNome}

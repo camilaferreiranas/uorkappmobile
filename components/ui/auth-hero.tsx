@@ -1,8 +1,9 @@
 import { MaterialIcons } from "@expo/vector-icons";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Colors } from "../../constants/theme";
-import { UorkLogo } from "./uork-logo";
+
+const LOGO = require("../../assets/images/uork-app-icon.png");
 
 interface AuthHeroProps {
   title: string;
@@ -32,7 +33,7 @@ export function AuthHero({ title, subtitle, onBack }: AuthHeroProps) {
           </TouchableOpacity>
         ) : null}
         <View style={styles.topSpacer} />
-        <UorkLogo size={34} />
+        <Image source={LOGO} style={styles.logo} resizeMode="contain" />
       </View>
 
       <Text style={styles.title}>{title}</Text>
@@ -64,6 +65,10 @@ const styles = StyleSheet.create({
   },
   topSpacer: {
     flex: 1,
+  },
+  logo: {
+    width: 48,
+    height: 48,
   },
   title: {
     color: Colors.navy,
